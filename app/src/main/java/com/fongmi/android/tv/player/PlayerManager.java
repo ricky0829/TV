@@ -683,12 +683,13 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void reloadAt(long time) {
+        // Keep the cues reader enabled for the rest of this media item. The extractor factory is
+        // built synchronously inside startCurrent(), so resetting the flag right after that call
+        // would have no effect anyway, and keeping it on lets the reloaded item become seekable so
+        // later seeks no longer reload the whole source.
+        Log.i("TV-Playback", "event=cuesReload positionMs=" + time);
         ExoMediaSourceFactory.setReadCuesOnSeek(true);
-        try {
-            startCurrent(time);
-        } finally {
-            ExoMediaSourceFactory.setReadCuesOnSeek(false);
-        }
+        startCurrent(time);
     }
 
     public long getTextOffsetMs() {
@@ -882,6 +883,9 @@ public class PlayerManager implements ParseCallback {
         endSpeedPress();
         if (newMedia && refreshAttempted) spec.refresh();
         if (newMedia) mpvDrmExoFallback = false;
+        // A fresh item starts with deferred cues so startup stays fast; reading the tail cues is
+        // only enabled once the user actually seeks (see reloadAt).
+        if (newMedia) ExoMediaSourceFactory.setReadCuesOnSeek(false);
         MediaItem current = player.getCurrentMediaItem();
         boolean newContent = newMedia && (current == null || !TextUtils.equals(current.mediaId, spec.getKey()));
         boolean playWhenReady = player.getPlayWhenReady();

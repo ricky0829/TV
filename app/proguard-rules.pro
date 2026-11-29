@@ -1,6 +1,11 @@
 # TV
 -keep class androidx.leanback.widget.** { *; }
 
+# FFmpeg decoder extension: classes are looked up by name (media3 reflection and libffmpegJNI.so
+# RegisterNatives), so the class and member names must survive shrinking/obfuscation.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-dontwarn androidx.media3.decoder.ffmpeg.**
+
 # mpv motion interpolation uses reflection to reach the playback properties
 -keepclassmembers class androidx.media3.mpvplayer.MpvPlayer {
   private androidx.media3.mpvplayer.nativebridge.MpvPlaybackProperties playbackProperties;
