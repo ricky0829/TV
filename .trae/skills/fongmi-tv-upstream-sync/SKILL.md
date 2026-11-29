@@ -157,3 +157,10 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
 - `isMpvInitialized()` 非 public：外部包只能用 `MpvPlayer.isAvailable()`。
 - 反射在 release 版失效：检查 `proguard-rules.pro` 的 keep 规则是否被上游覆盖。
 - 同步后 push 未触发构建：执行 `gh workflow run build-tv.yml --ref fongmi`。
+- 同步卡在 `Verify custom patches` 且报「新 AAR 类泄漏」：上游演进插帧 API 时会新增引用
+  （例：`FfmpegMotionInterpolationController` 取代旧的 `FfmpegMotionRenderersFactory`）。
+  处理方式：上游新增的孤儿面板 / 布局加进 `PROTECTED`（fork 里不存在的文件会走 `git rm`），
+  仅在既有文件里新增 import + 委托 getter 的，在 `Merge upstream` 的 Python 剥离段
+  `TARGETS` 里维护并删除；**不要整文件回退** `ExoPlayerEngine` / `PlayerManager`，
+  会丢上游无关修复。改完务必用 `grep -rE 'FfmpegMotionRenderersFactory|androidx\.media3\.decoder\.ffmpeg' app/src`
+  确认无残留。

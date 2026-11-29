@@ -60,6 +60,8 @@ jobs:
           app/src/main/res/values-zh-rCN/strings.xml
           app/src/main/res/values-zh-rTW/strings.xml
           app/src/main/res/layout/view_mpv_motion.xml
+          app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java
+          app/src/main/res/layout/view_motion_setting.xml
           app/src/leanback/res/layout/dialog_video_setting.xml
           app/src/mobile/res/layout/dialog_video_setting.xml
           app/src/mobile/java/com/fongmi/android/tv/ui/fragment/SettingPlayerFragment.java
@@ -100,6 +102,46 @@ jobs:
               git rm -f -- "$f" 2>/dev/null || true
             fi
           done
+          # Upstream's native interpolation API (FfmpegMotionInterpolationController)
+          # lives in a media3 AAR that is not published for this fork. PROTECTED
+          # covers the old file set; these two files only gained the import and a
+          # delegating getter, so strip them instead of reverting the whole file
+          # and losing unrelated upstream fixes.
+          python3 - <<'PY'
+          import os
+          import re
+
+          IMPORT = re.compile(r'^import androidx\.media3\.decoder\.ffmpeg\.[^\n]*\n', re.M)
+          TARGETS = [
+              'app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java',
+              'app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java',
+          ]
+
+          def strip_method(text, needle):
+              lines = text.splitlines(True)
+              out = []
+              i = 0
+              while i < len(lines):
+                  if needle in lines[i] and lines[i].rstrip().endswith('{'):
+                      depth = lines[i].count('{') - lines[i].count('}')
+                      i += 1
+                      while i < len(lines) and depth > 0:
+                          depth += lines[i].count('{') - lines[i].count('}')
+                          i += 1
+                      continue
+                  out.append(lines[i])
+                  i += 1
+              return ''.join(out)
+
+          for path in TARGETS:
+              if not os.path.exists(path):
+                  continue
+              text = open(path, encoding='utf-8').read()
+              text = IMPORT.sub('', text)
+              text = strip_method(text, 'FfmpegMotionInterpolationController get')
+              open(path, 'w', encoding='utf-8', newline='').write(text)
+          print('stripped unavailable media3 ffmpeg APIs: ' + ', '.join(os.path.basename(p) for p in TARGETS))
+          PY
           git add -A
           git commit --amend --no-edit
           echo "::notice::插帧相关文件已恢复为 fork 版本（上游原生插帧依赖未公开的 media3 AAR）"
