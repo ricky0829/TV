@@ -74,15 +74,19 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
      `dispatchKeyEvent` 在提示可见时把方向键 / OK 交给系统做焦点与点击，BACK 关提示。
    - 三组 leanback `strings.xml` 的 `play_ending_countdown` 与 `hint_*` 七个字符串。
      README 首页功能清单第 5 项必须保留。
-8. 网盘 MKV 可快进（上游没有的行为）
-   - `ExoMediaSourceFactory.createDefaultExtractorsFactory()` 必须传
-     `setMatroskaExtractorFlagsForHttpSources(0)`。该 flag（`FLAG_DEFER_SEEK_FOR_CUES`，
-     与 `FLAG_DISABLE_SEEK_FOR_CUES` 同值 1）会让 HTTP 源不读取文件尾部的 cues，
-     `MatroskaExtractor` 于是交出 `SeekMap.Unseekable`，表现为进度条不能拖动。
-   - 音频软解问题**未解决**：盒子没有 E-AC3/AC-3/DTS 硬解，预编译 media3 AAR 只带
-     ffmpeg 的 so、没有 `androidx.media3.decoder.ffmpeg` 的 Java 类；曾尝试自动切
-     MPV 运行模块，但官方 1.1.3 模块与本宿主 API 不匹配（`ClassNotFoundException:
-     is.xyz.mpv.MPVLib$Stream`）会崩溃，相关代码已移除。不要再添加自动切 MPV。
+8. 网盘 MKV 可快进 + EAC3/AC3/DTS 软解（上游没有的行为）
+   - `ExoMediaSourceFactory.createDefaultExtractorsFactory()` 对 HTTP 源默认传
+     `FLAG_DEFER_SEEK_FOR_CUES`（起播不读文件尾 cues，避免弱网卡成静态图）；
+     `PlayerManager.reloadAt()` 在当前项不可 seek 时才重载并打开 cues，且保持到换片，
+     之后该视频走普通 seek。改动这两个文件时不要整文件回退。
+   - 音频软解：`app/src/main/java/androidx/media3/decoder/ffmpeg/` 下 6 个类是仓库自己维护的
+     （AAR 只带 so、`classes.jar` 是空的），签名必须匹配 `libffmpegJNI.so` 的
+     `JNI_OnLoad` 注册表（9 参 `ffmpegInitialize`、8 参 `ffmpegDecode`，另有 13/5 个
+     无条件注册的 Video/DolbyVision 方法类）。`app/proguard-rules.pro` 里的
+     `-keep class androidx.media3.decoder.ffmpeg.** { *; }` 不能删，否则 R8 会裁掉这些类。
+   - 曾尝试自动切 MPV 运行模块，但官方 1.1.3 模块与本宿主 API 不匹配
+     （`ClassNotFoundException: is.xyz.mpv.MPVLib$Stream`）会崩溃，相关代码已移除。
+     不要再添加自动切 MPV。
 
 ## 同步步骤
 
@@ -177,5 +181,7 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
   处理方式：上游新增的孤儿面板 / 布局加进 `PROTECTED`（fork 里不存在的文件会走 `git rm`），
   仅在既有文件里新增 import + 委托 getter 的，在 `Merge upstream` 的 Python 剥离段
   `TARGETS` 里维护并删除；**不要整文件回退** `ExoPlayerEngine` / `PlayerManager`，
-  会丢上游无关修复。改完务必用 `grep -rE 'FfmpegMotionRenderersFactory|androidx\.media3\.decoder\.ffmpeg' app/src`
-  确认无残留。
+  会丢上游无关修复。改完务必用
+  `grep -rE 'FfmpegMotionRenderersFactory|androidx\.media3\.decoder\.ffmpeg' app/src --exclude-dir=ffmpeg`
+  确认无残留（`--exclude-dir=ffmpeg` 是为了放过本仓库自己维护的
+  `app/src/main/java/androidx/media3/decoder/ffmpeg/`）。
