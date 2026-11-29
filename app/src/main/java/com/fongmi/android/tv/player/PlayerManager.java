@@ -42,6 +42,7 @@ import com.fongmi.android.tv.player.effect.audio.AudioEffectBands;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.exo.ExoCommand;
+import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -664,8 +665,30 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void seekTo(long time) {
-        if (timeshift.isActive()) timeshift.seekTo(time);
-        else player.seekTo(time);
+        if (timeshift.isActive()) {
+            timeshift.seekTo(time);
+            return;
+        }
+        if (needsCuesReload(time)) {
+            reloadAt(time);
+            return;
+        }
+        player.seekTo(time);
+    }
+
+    private boolean needsCuesReload(long time) {
+        if (spec == null || engine == null || engine.getType() != PlayerEngine.Type.EXO) return false;
+        if (time <= 0 || isLive() || player.getDuration() == C.TIME_UNSET) return false;
+        return !player.isCurrentMediaItemSeekable();
+    }
+
+    private void reloadAt(long time) {
+        ExoMediaSourceFactory.setReadCuesOnSeek(true);
+        try {
+            startCurrent(time);
+        } finally {
+            ExoMediaSourceFactory.setReadCuesOnSeek(false);
+        }
     }
 
     public long getTextOffsetMs() {

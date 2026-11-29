@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ExtractorsFactory;
+import androidx.media3.extractor.mkv.MatroskaExtractor;
 import androidx.media3.extractor.text.SubtitleParser;
 import androidx.media3.extractor.ts.TsExtractor;
 
@@ -48,6 +49,13 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
 
     private static StandaloneDatabaseProvider databaseProvider;
     private static Cache cache;
+
+    // Reading the tail cues up front makes HTTP MKVs seekable, but on some
+    // cloud drives the extra tail request stalls or corrupts startup, leaving
+    // the video frozen on its first frame. Keep the upstream "defer" behaviour
+    // for normal playback and only force the cues read when the user actually
+    // asks to seek; PlayerManager reloads the item at the target position then.
+    private static volatile boolean readCuesOnSeek;
 
     private final DefaultMediaSourceFactory defaultMediaSourceFactory;
     private final LibassPlaybackSession libassPlaybackSession;
@@ -160,11 +168,12 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
+    static void setReadCuesOnSeek(boolean value) {
+        readCuesOnSeek = value;
+    }
+
     static DefaultExtractorsFactory createDefaultExtractorsFactory() {
-        // FLAG_DEFER_SEEK_FOR_CUES (== FLAG_DISABLE_SEEK_FOR_CUES) stops the Matroska
-        // extractor from reading the tail cues over HTTP, so cloud-drive MKVs report
-        // SeekMap.Unseekable and the progress bar refuses to seek. Pass 0 to restore
-        // the classic behaviour where cues are read and a real seek map is built.
-        return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(0);
+        int flags = readCuesOnSeek ? 0 : MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES;
+        return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(flags);
     }
 }

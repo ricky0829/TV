@@ -480,7 +480,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         long targetMs = Math.max(0, player.getPosition() + deltaMs);
         long durationMs = player.getDuration();
         boolean seekToEnd = durationMs > 0 && targetMs >= durationMs;
-        mController.seekTo(seekToEnd ? durationMs : targetMs);
+        long target = seekToEnd ? durationMs : targetMs;
+        if (player.getPlayer().isCurrentMediaItemSeekable()) mController.seekTo(target);
+        else player.seekTo(target);
         if (!seekToEnd) mController.play();
         return seekToEnd;
     }
@@ -699,8 +701,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected void onScrubStop(long position, boolean canceled) {
         if (!canceled) {
-            if (isWebPlaybackActive()) webView.seekVideo(position);
-            else if (mController != null && mController.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) mController.setPlayWhenReady(true);
+            if (isWebPlaybackActive()) {
+                webView.seekVideo(position);
+            } else {
+                PlayerManager manager = getPlaybackPlayer();
+                if (manager != null && !manager.getPlayer().isCurrentMediaItemSeekable()) manager.seekTo(position);
+                if (mController != null && mController.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) mController.setPlayWhenReady(true);
+            }
         }
         setScrubbing(false);
     }
@@ -723,6 +730,14 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         long incrementMs = getKeyTimeIncrementMs(durationMs);
         TimeBar timeBar = getSeekView().getTimeBar();
         timeBar.setKeyTimeIncrement(incrementMs);
+    }
+
+    // Cloud-drive MKVs report SeekMap.Unseekable until the extractor reads the
+    // tail cues, so PlayerSeekView greys the bar out. Keep it draggable: a
+    // scrub is answered by PlayerManager with a cues-enabled reload.
+    private void ensureSeekBarEnabled() {
+        View progress = getSeekView().findViewById(androidx.media3.ui.R.id.exo_progress);
+        if (progress != null && !progress.isEnabled()) progress.setEnabled(true);
     }
 
     private long getKeyTimeIncrementMs(long durationMs) {
@@ -1043,6 +1058,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             if (pendingResume != null && (mService == null || !pendingResume.matches(player().getPlayer()))) pendingResume = null;
         }
         if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_AVAILABLE_COMMANDS_CHANGED)) updateKeyIncrement();
+        if (!isWebPlaybackActive() && isPlaybackCurrent()) ensureSeekBarEnabled();
         if (isPlaybackCurrent() && !isWebPlaybackActive() && events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_DISC_MENU_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
             boolean ended = player.getPlaybackState() == Player.STATE_ENDED && !player.getDiscMenuState().navigationPlaybackOngoing;
             if (!ended) {
