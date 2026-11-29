@@ -209,8 +209,6 @@ jobs:
           check .github/workflows/build-tv.yml '本次变动' 'Release 变动说明'
           check .github/workflows/build-tv.yml '近期功能变更' 'Release 累计功能变更'
           check app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java 'setMatroskaExtractorFlagsForHttpSources(0)' 'MKV 快进（读取尾部 cues）'
-          check app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java 'maybeSwitchToMpvForUnsupportedAudio' '音频不支持时自动切 MPV'
-          check app/src/main/res/values/strings.xml 'play_audio_switch_mpv' '切换播放器提示文案'
           check .github/workflows/build-tv.yml 'Only paths that actually change the APK' '仅代码变更触发构建'
           check .github/workflows/sync-upstream.yml '本次同步仅涉及文档' '无代码变更不发版'
           if grep -rqE 'FfmpegMotionRenderersFactory|androidx\.media3\.decoder\.ffmpeg' app/src; then

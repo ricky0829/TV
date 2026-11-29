@@ -60,7 +60,6 @@ import com.fongmi.android.tv.setting.SpeedSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
-import com.github.catvod.utils.RuntimeModule;
 import com.google.common.net.HttpHeaders;
 import com.google.gson.JsonObject;
 
@@ -98,7 +97,6 @@ public class PlayerManager implements ParseCallback {
     private boolean refreshAttempted;
     private boolean mpvDrmExoFallback;
     private boolean initTrack;
-    private boolean audioFallbackTried;
     private final List<Track> pendingTrackRestore = new ArrayList<>();
 
     public PlayerManager(Callback callback) {
@@ -413,37 +411,6 @@ public class PlayerManager implements ParseCallback {
         restartCurrent();
     }
 
-    /**
-     * ExoPlayer has no software audio decoder here (the prebuilt media3 AARs ship the ffmpeg
-     * libraries without the matching Java classes), so a box without a hardware decoder for
-     * the track codec - typically E-AC3 / AC-3 / DTS in cloud-drive files - plays with no
-     * sound and no error. When the loaded track set carries audio groups but none of them is
-     * supported, switch to the MPV runtime module (bundled ffmpeg) and restart the episode.
-     */
-    private boolean maybeSwitchToMpvForUnsupportedAudio(Tracks tracks) {
-        if (audioFallbackTried || spec == null || engine.getType() != PlayerEngine.Type.EXO) return false;
-        boolean hasAudio = false;
-        boolean supported = false;
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
-            hasAudio = true;
-            if (group.isSupported()) {
-                supported = true;
-                break;
-            }
-        }
-        if (!hasAudio || supported) return false;
-        audioFallbackTried = true;
-        if (!RuntimeModule.MPV.isInstalled()) {
-            Notify.show(ResUtil.getString(R.string.error_module_missing, RuntimeModule.MPV.title));
-            return false;
-        }
-        if (!MpvUtil.isAvailable()) return false;
-        Notify.show(ResUtil.getString(R.string.play_audio_switch_mpv));
-        // Leave the listener callback before releasing the ExoPlayer engine.
-        App.post(() -> setEngine(PlayerSetting.ENGINE_MPV));
-        return true;
-    }
 
     public String getPositionTime(long delta) {
         return Util.timeMs(Math.clamp(getPosition() + delta, 0, Math.max(0, getDuration())));
@@ -732,7 +699,6 @@ public class PlayerManager implements ParseCallback {
     public void reset() {
         App.removeCallbacks(runnable);
         refreshAttempted = false;
-        audioFallbackTried = false;
     }
 
     public void clear() {
@@ -1183,7 +1149,6 @@ public class PlayerManager implements ParseCallback {
         @Override
         public void onTracksChanged(@NonNull Tracks tracks) {
             if (tracks.isEmpty()) return;
-            if (maybeSwitchToMpvForUnsupportedAudio(tracks)) return;
             boolean initialize = !initTrack;
             if (initialize) {
                 initTrack = true;
