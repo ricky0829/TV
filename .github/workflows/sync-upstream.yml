@@ -286,7 +286,7 @@ jobs:
           # A push made with GITHUB_TOKEN does not fire push events, so this
           # explicit dispatch is still required. But only dispatch when the
           # merge actually changed APK-producing sources.
-          if git diff --name-only "$FORK_SHA" HEAD | grep -qE '^(app/|build\.gradle$|settings\.gradle$|gradle/libs\.versions\.toml$|buildSrc/)'; then
+          if git diff --name-only "$FORK_SHA" HEAD | grep -qE '^(app/|build\.gradle$|settings\.gradle$|gradle/libs\.versions\.toml$|buildSrc/|catvod/|chaquo/|nodejs/|quickjs/|thunder/|hook/|tvbus/|runtime/)'; then
             # --repo is required: Fetch upstream adds the upstream remote, and gh
             # then resolves the default repository to FongMi/TV (HTTP 404).
             gh workflow run build-tv.yml --ref fongmi --repo "$GITHUB_REPOSITORY"

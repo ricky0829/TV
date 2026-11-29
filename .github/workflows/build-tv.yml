@@ -13,6 +13,14 @@ on:
       - "settings.gradle"
       - "gradle/libs.versions.toml"
       - "buildSrc/**"
+      - "catvod/**"
+      - "chaquo/**"
+      - "nodejs/**"
+      - "quickjs/**"
+      - "thunder/**"
+      - "hook/**"
+      - "tvbus/**"
+      - "runtime/**"
 
 permissions:
   contents: write
