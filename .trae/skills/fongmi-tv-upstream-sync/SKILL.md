@@ -157,6 +157,10 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
 - `isMpvInitialized()` 非 public：外部包只能用 `MpvPlayer.isAvailable()`。
 - 反射在 release 版失效：检查 `proguard-rules.pro` 的 keep 规则是否被上游覆盖。
 - 同步后 push 未触发构建：执行 `gh workflow run build-tv.yml --ref fongmi`。
+- `Trigger build` 报 `HTTP 404: workflow build-tv.yml not found on the default branch`，或建 issue 报
+  `Resource not accessible by integration`：`Fetch upstream` 添加了上游 remote 后，`gh` 会把默认仓库
+  解析成 `FongMi/TV`。所有 `gh` 写操作（`gh workflow run`、`gh issue create`）**必须**带
+  `--repo "$GITHUB_REPOSITORY"`。
 - 同步卡在 `Verify custom patches` 且报「新 AAR 类泄漏」：上游演进插帧 API 时会新增引用
   （例：`FfmpegMotionInterpolationController` 取代旧的 `FfmpegMotionRenderersFactory`）。
   处理方式：上游新增的孤儿面板 / 布局加进 `PROTECTED`（fork 里不存在的文件会走 `git rm`），

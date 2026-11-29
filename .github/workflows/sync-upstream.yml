@@ -287,7 +287,9 @@ jobs:
           # explicit dispatch is still required. But only dispatch when the
           # merge actually changed APK-producing sources.
           if git diff --name-only "$FORK_SHA" HEAD | grep -qE '^(app/|build\.gradle$|settings\.gradle$|gradle/libs\.versions\.toml$|buildSrc/)'; then
-            gh workflow run build-tv.yml --ref fongmi
+            # --repo is required: Fetch upstream adds the upstream remote, and gh
+            # then resolves the default repository to FongMi/TV (HTTP 404).
+            gh workflow run build-tv.yml --ref fongmi --repo "$GITHUB_REPOSITORY"
             echo "::notice::本次同步包含代码变更，已触发构建"
           else
             echo "::notice::本次同步仅涉及文档 / CI / 版本规则，按约定不发布新版"
