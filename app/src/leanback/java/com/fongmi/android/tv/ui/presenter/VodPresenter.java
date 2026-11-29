@@ -36,6 +36,13 @@ public class VodPresenter extends Presenter {
         this.size = Product.getSpec(style);
     }
 
+    /** Custom card size, used where the list does not span the whole screen. */
+    public VodPresenter(OnClickListener listener, Style style, int[] size) {
+        this.listener = listener;
+        this.style = style;
+        this.size = size;
+    }
+
     public boolean matches(Style style) {
         return this.style.equals(style) && Arrays.equals(size, Product.getSpec(style));
     }

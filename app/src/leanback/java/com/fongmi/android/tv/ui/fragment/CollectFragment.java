@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.fragment;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,16 +11,18 @@ import android.view.ViewParent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.widget.ArrayObjectAdapter;
+import androidx.leanback.widget.HorizontalGridView;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.ListRow;
+import androidx.leanback.widget.ListRowPresenter;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
-import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Collect;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.FragmentTypeBinding;
 import com.fongmi.android.tv.model.SiteViewModel;
@@ -83,6 +86,54 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
         mBinding.recycler.addOnScrollListener(mScroller = new CustomScroller(this));
         mBinding.recycler.setHeader(getActivity(), R.id.result);
         mBinding.recycler.setVerticalSpacing(ResUtil.dp2px(16));
+        mBinding.recycler.setOnKeyInterceptListener(event -> event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && moveToNextRow());
+    }
+
+    /** Results sit right of the 240dp site column, minus the grid's 24dp side padding. */
+    private int getAvailableWidth() {
+        return ResUtil.getScreenWidth() - ResUtil.dp2px(240) - ResUtil.dp2px(48);
+    }
+
+    private int getColumn() {
+        return Math.max(2, getAvailableWidth() / Math.max(1, ResUtil.dp2px(150)));
+    }
+
+    private int[] getSpec(int column) {
+        int spacing = ResUtil.dp2px(16) * Math.max(0, column - 1);
+        int width = Math.max(1, (getAvailableWidth() - spacing) / Math.max(1, column));
+        return new int[]{width, (int) (width / Style.rect().getRatio())};
+    }
+
+    /** Right at the end of a row continues on the next row instead of leaving the grid. */
+    private boolean moveToNextRow() {
+        View focused = mBinding.recycler.findFocus();
+        if (focused == null) return false;
+        RecyclerView row = findRow(focused);
+        if (row == null || row == mBinding.recycler) return false;
+        View child = focused;
+        while (child.getParent() != null && child.getParent() != row) child = (View) child.getParent();
+        int index = row.getChildAdapterPosition(child);
+        if (index < 0 || row.getAdapter() == null || index != row.getAdapter().getItemCount() - 1) return false;
+        View rowView = row;
+        while (rowView.getParent() != null && rowView.getParent() != mBinding.recycler) rowView = (View) rowView.getParent();
+        int rowPosition = mBinding.recycler.getChildAdapterPosition(rowView);
+        if (rowPosition < 0) return false;
+        RecyclerView.ViewHolder holder = mBinding.recycler.findViewHolderForAdapterPosition(rowPosition + 1);
+        if (holder instanceof ItemBridgeAdapter.ViewHolder bridge && bridge.getViewHolder() instanceof ListRowPresenter.ViewHolder next) {
+            HorizontalGridView grid = next.getGridView();
+            grid.requestFocus();
+            if (grid.getAdapter() != null && grid.getAdapter().getItemCount() > 0) grid.setSelectedPosition(0);
+            return true;
+        }
+        if (mBinding.recycler.getAdapter() == null || rowPosition + 1 >= mBinding.recycler.getAdapter().getItemCount()) return true;
+        mBinding.recycler.setSelectedPosition(rowPosition + 1);
+        return true;
+    }
+
+    private RecyclerView findRow(View view) {
+        ViewParent parent = view.getParent();
+        while (parent != null && !(parent instanceof RecyclerView)) parent = parent.getParent();
+        return parent instanceof RecyclerView row ? row : null;
     }
 
     public boolean requestContentFocus() {
@@ -115,8 +166,8 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
 
     private boolean checkLastSize(List<Vod> items) {
         if (mLast == null || items.isEmpty()) return false;
-        int size = Product.getColumn() - mLast.size();
-        if (size == 0) return false;
+        int size = getColumn() - mLast.size();
+        if (size <= 0) return false;
         size = Math.min(size, items.size());
         mLast.addAll(mLast.size(), items.subList(0, size));
         addVideo(items.subList(size, items.size()));
@@ -129,9 +180,10 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
 
     public void addVideo(List<Vod> items) {
         if (checkLastSize(items) || getActivity() == null || getActivity().isFinishing()) return;
+        int column = getColumn();
         List<ListRow> rows = new ArrayList<>();
-        VodPresenter presenter = new VodPresenter(this);
-        for (List<Vod> part : Lists.partition(items, Product.getColumn())) rows.add(createVideoRow(part, presenter));
+        VodPresenter presenter = new VodPresenter(this, Style.rect(), getSpec(column));
+        for (List<Vod> part : Lists.partition(items, column)) rows.add(createVideoRow(part, presenter));
         mAdapter.addAll(mAdapter.size(), rows);
     }
 
@@ -149,7 +201,7 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
         }
         requireActivity().setResult(Activity.RESULT_OK);
         if (item.isFolder()) VodActivity.start(requireActivity(), item.getSiteKey(), Result.folder(item));
-        else VideoActivity.collect(requireActivity(), item.getSiteKey(), item);
+        else VideoActivity.collect(requireActivity(), item.getSiteKey(), item.getId(), item.getName(), item.getPic());
     }
 
     @Override

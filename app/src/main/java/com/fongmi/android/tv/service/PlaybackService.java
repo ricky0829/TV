@@ -294,17 +294,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
-    public void onRebind(Intent intent) {
-        if (isBrowserBind(intent)) clients.bind();
-        super.onRebind(intent);
-    }
-
-    @Override
     public boolean onUnbind(Intent intent) {
         if (isBrowserBind(intent)) releaseBrowser();
         if (isLocalBind(intent)) tryShutdown();
-        boolean rebind = super.onUnbind(intent);
-        return isBrowserBind(intent) || rebind;
+        return super.onUnbind(intent);
     }
 
     @Override
@@ -752,11 +745,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
-    public void onSpeedChanged(float speed) {
-        if (isNavigationOwner()) navigation.owner().onSpeedChanged(speed);
-    }
-
-    @Override
     public void onTracksChanged() {
         playerCallbacks.forEach(PlayerCallback::onTracksChanged);
     }
@@ -951,9 +939,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
         default boolean canSetSpeed() {
             return true;
-        }
-
-        default void onSpeedChanged(float speed) {
         }
 
         @Nullable

@@ -34,10 +34,6 @@ public interface PlayerEngine {
         return false;
     }
 
-    default boolean canReuseForPreload() {
-        return false;
-    }
-
     Player getPlayer();
 
     @Nullable
@@ -46,9 +42,6 @@ public interface PlayerEngine {
     }
 
     int getAudioChannelCount();
-
-    default void setAudioOutputListener(@Nullable Runnable listener) {
-    }
 
     void release();
 
@@ -108,9 +101,6 @@ public interface PlayerEngine {
     }
 
     default void clearPreload() {
-    }
-
-    default void onTrackRestoreRequested() {
     }
 
     default void bindPlayerView(PlayerView playerView) {

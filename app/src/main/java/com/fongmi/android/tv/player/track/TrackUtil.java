@@ -171,7 +171,7 @@ public class TrackUtil {
     }
 
     @Nullable
-    public static TrackSelectionOverride findRestorationOverride(Tracks tracks, Track track) {
+    private static TrackSelectionOverride findRestorationOverride(Tracks tracks, Track track) {
         if (track.isSecondary()) return null;
         TrackInfo info = find(tracks, track);
         if (info != null) return createOverride(track, info);

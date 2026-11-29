@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.playback.vod;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 
 import com.fongmi.android.tv.bean.Episode;
@@ -219,11 +218,11 @@ public class VodPlaybackState {
     }
 
     void beginPreload(VodPlayRequest request) {
-        preload = new PreloadEntry(request, null, C.TIME_UNSET);
+        preload = new PreloadEntry(request, null);
     }
 
-    void completePreload(Result result, long startPositionMs) {
-        if (preload != null) preload = new PreloadEntry(preload.request(), result, startPositionMs);
+    void completePreload(Result result) {
+        if (preload != null) preload = new PreloadEntry(preload.request(), result);
     }
 
     @Nullable
@@ -287,7 +286,7 @@ public class VodPlaybackState {
         this.searchKeyword = searchKeyword == null ? "" : searchKeyword;
     }
 
-    record PreloadEntry(VodPlayRequest request, @Nullable Result result, long startPositionMs) {
+    record PreloadEntry(VodPlayRequest request, @Nullable Result result) {
 
         boolean isPending() {
             return result == null;
