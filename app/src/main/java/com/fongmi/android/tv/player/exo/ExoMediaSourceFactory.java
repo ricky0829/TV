@@ -168,7 +168,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
-    static void setReadCuesOnSeek(boolean value) {
+    public static void setReadCuesOnSeek(boolean value) {
         readCuesOnSeek = value;
     }
 
