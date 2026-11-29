@@ -307,6 +307,7 @@
     <string name="module_available">Update available</string>
     <string name="module_not_installed">Not installed</string>
     <string name="error_module_missing">%1$s is not installed. Download it in Module management.</string>
+    <string name="play_audio_switch_mpv">Audio codec is not supported here, switched to the MPV player</string>
     <string name="module_unsupported">Not supported on this device</string>
     <string name="module_restart">Please restart the app</string>
     <string name="module_restart_action">Restart</string>

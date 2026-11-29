@@ -27,7 +27,6 @@ import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ExtractorsFactory;
-import androidx.media3.extractor.mkv.MatroskaExtractor;
 import androidx.media3.extractor.text.SubtitleParser;
 import androidx.media3.extractor.ts.TsExtractor;
 
@@ -162,6 +161,10 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     static DefaultExtractorsFactory createDefaultExtractorsFactory() {
-        return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES);
+        // FLAG_DEFER_SEEK_FOR_CUES (== FLAG_DISABLE_SEEK_FOR_CUES) stops the Matroska
+        // extractor from reading the tail cues over HTTP, so cloud-drive MKVs report
+        // SeekMap.Unseekable and the progress bar refuses to seek. Pass 0 to restore
+        // the classic behaviour where cues are read and a real seek map is built.
+        return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(0);
     }
 }

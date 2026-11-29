@@ -305,6 +305,7 @@
     <string name="module_available">可更新</string>
     <string name="module_not_installed">未安装</string>
     <string name="error_module_missing">%1$s 未安装，请至模块管理下载</string>
+    <string name="play_audio_switch_mpv">音频编码不受支持，已切换到 MPV 播放器</string>
     <string name="module_unsupported">此设备不支持</string>
     <string name="module_restart">请重新启动</string>
     <string name="module_restart_action">重启</string>

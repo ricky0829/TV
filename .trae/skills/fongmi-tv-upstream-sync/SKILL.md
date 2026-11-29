@@ -74,6 +74,18 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
      `dispatchKeyEvent` 在提示可见时把方向键 / OK 交给系统做焦点与点击，BACK 关提示。
    - 三组 leanback `strings.xml` 的 `play_ending_countdown` 与 `hint_*` 七个字符串。
      README 首页功能清单第 5 项必须保留。
+8. 网盘 MKV 可快进 + 音频不支持时自动切 MPV（上游没有的行为）
+   - `ExoMediaSourceFactory.createDefaultExtractorsFactory()` 必须传
+     `setMatroskaExtractorFlagsForHttpSources(0)`。该 flag（`FLAG_DEFER_SEEK_FOR_CUES`，
+     与 `FLAG_DISABLE_SEEK_FOR_CUES` 同值 1）会让 HTTP 源不读取文件尾部的 cues，
+     `MatroskaExtractor` 于是交出 `SeekMap.Unseekable`，表现为进度条不能拖动。
+   - `PlayerManager.maybeSwitchToMpvForUnsupportedAudio()`：`Tracks` 里有音频组但
+     全部 `isSupported() == false`（盒子 MediaCodec 没有 E-AC3/AC-3/DTS，且预编译
+     media3 AAR 只带 ffmpeg 的 so、没有 `androidx.media3.decoder.ffmpeg` 的 Java 类，
+     所以 Exo 没有软解）时，若 MPV 运行模块可用则 `setEngine(ENGINE_MPV)` 重开本集，
+     并用 `audioFallbackTried` 防止来回切换；切换必须 `App.post` 到回调之外执行，
+     否则会在 ExoPlayer 自己的 listener 里释放引擎。
+   - 对应 main 的三组 `play_audio_switch_mpv` 字符串。
 
 ## 同步步骤
 
