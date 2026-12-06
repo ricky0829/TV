@@ -1,6 +1,8 @@
 package com.fongmi.android.tv.bean;
 
-import com.fongmi.android.tv.setting.SubtitleServiceSetting.Service;
+import android.text.TextUtils;
+
+import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.utils.SubtitleArchive;
 import com.github.catvod.utils.UriUtil;
 
@@ -14,27 +16,21 @@ public final class SubtitleSearchItem {
     private final String name;
     private final String url;
     private final String lang;
-    private final Service service;
 
-    private SubtitleSearchItem(int id, String name, String url, String lang, Service service) {
+    private SubtitleSearchItem(int id, String name, String url, String lang) {
         this.id = id;
         this.name = name;
         this.url = url;
         this.lang = lang;
-        this.service = service;
     }
 
     public static SubtitleSearchItem from(int id, String name, String url, String lang) {
-        return new SubtitleSearchItem(id, name, url, lang, null);
-    }
-
-    public static SubtitleSearchItem result(Service service, int id, String name, String url, String lang) {
-        return new SubtitleSearchItem(id, name, url, lang, service);
+        return new SubtitleSearchItem(id, name, url, lang);
     }
 
     public static List<SubtitleSearchItem> fromFiles(List<File> files, String lang) {
         List<SubtitleSearchItem> items = new ArrayList<>();
-        for (File file : files) items.add(from(0, file.getName(), file.getAbsolutePath(), lang));
+        for (File file : files) items.add(new SubtitleSearchItem(0, file.getName(), file.getAbsolutePath(), lang));
         return items;
     }
 
@@ -43,23 +39,20 @@ public final class SubtitleSearchItem {
     }
 
     public String getName() {
-        return name == null || name.isEmpty() ? String.valueOf(id) : name;
+        return TextUtils.isEmpty(name) ? String.valueOf(id) : name;
     }
 
     public String getUrl() {
-        return url == null ? "" : url;
+        return TextUtils.isEmpty(url) ? "" : url;
     }
 
     public String getLang() {
-        return lang == null ? "" : lang;
+        return TextUtils.isEmpty(lang) ? "" : lang;
     }
 
     public String getText() {
-        return getLang().isEmpty() ? getName() : getName() + " - " + getLang();
-    }
-
-    public Service getService() {
-        return service;
+        if (TextUtils.isEmpty(getLang())) return getName();
+        return getName() + " - " + getLang();
     }
 
     public boolean hasUrl() {
@@ -76,6 +69,6 @@ public final class SubtitleSearchItem {
     }
 
     public Sub toSub() {
-        return Sub.from(getName(), getUrl(), getLang(), SubtitleFile.getMimeType(getUrl()));
+        return Sub.from(getName(), getUrl(), getLang(), TrackUtil.getSubtitleMimeType(getUrl()));
     }
 }

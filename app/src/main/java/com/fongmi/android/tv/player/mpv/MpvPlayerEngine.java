@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.player.mpv;
 
-import android.net.Uri;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -18,8 +16,6 @@ import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.mpvplayer.MpvPlayer;
-import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
-import androidx.media3.mpvplayer.MpvPlayerConfig;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Sub;
@@ -31,15 +27,6 @@ import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
 import com.fongmi.android.tv.setting.SubtitleSetting;
-import com.google.common.util.concurrent.Futures;
-import com.google.common.util.concurrent.ListenableFuture;
-import com.google.common.util.concurrent.MoreExecutors;
-
-import org.json.JSONException;
-
-import java.util.List;
-
-import okhttp3.WebSocket;
 
 import org.json.JSONException;
 
@@ -60,7 +47,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         this.scripts = new MpvScriptSession(player, scriptItems);
         this.provider = new MpvErrorMessageProvider();
         this.effect = new MpvPlayerEffect(player);
-        this.player.setAudioOutputListener(this::onAudioOutputChanged);
+        this.player.setAudioOutputListener(effect::applyAudioEffect);
         this.player.addListener(this);
         applySecondarySubtitleMode(SubtitleSetting.getSecondaryMode());
         LogSession.get().addListener(logListener);
@@ -80,55 +67,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         return Type.MPV;
     }
 
-    private void updateMotionFps() {
-        if (!player.isMotionInterpolationSupported() || player.isMotionInterpolationUpdatePending()) return;
-        int fps = player.getMotionInterpolationFps();
-        if (fps == OutputSetting.getMotionFps()) configuredMotionFps = fps;
-    }
-
-    @Override
-    public boolean needsRebuild() {
-        boolean outputChanged = audioPassThrough != OutputSetting.isAudioPassThrough() || dolbyVisionOutputPolicy != OutputSetting.getDolbyVisionOutputPolicy();
-        return outputChanged || configuredMotionFps != MpvUtil.getMotionFps() || gpuNext != OutputSetting.isMpvGpuNext() || vulkan != OutputSetting.isMpvVulkan();
-    }
-
-    public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
-        return Futures.transform(player.setDolbyVisionOutputPolicy(policy), reloaded -> {
-            dolbyVisionOutputPolicy = policy;
-            return reloaded;
-        }, MoreExecutors.directExecutor());
-    }
-
-    public ListenableFuture<Void> setAudioPassThrough(boolean enabled) {
-        return Futures.transform(player.setAudioPassthroughEnabled(enabled), result -> {
-            audioPassThrough = enabled;
-            return null;
-        }, MoreExecutors.directExecutor());
-    }
-
-    @Nullable
-    public Boolean getPendingVideoOutput(VideoOutputOption option) {
-        return player.getPendingVideoOutput(option);
-    }
-
-    public ListenableFuture<Void> setVideoOutput(VideoOutputOption option, boolean enabled) {
-        return Futures.transform(player.setVideoOutput(option, enabled), result -> {
-            onVideoOutputApplied(option, enabled);
-            return null;
-        }, MoreExecutors.directExecutor());
-    }
-
-    private void onVideoOutputApplied(VideoOutputOption option, boolean enabled) {
-        if (option == VideoOutputOption.GPU_NEXT) {
-            gpuNext = enabled;
-            OutputSetting.putMpvGpuNext(gpuNext);
-        } else {
-            vulkan = enabled;
-            OutputSetting.putMpvVulkan(vulkan);
-        }
-        effect.applyVideoEffect();
-    }
-
     @Override
     public Player getPlayer() {
         return player;
@@ -142,32 +80,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public int getAudioChannelCount() {
         return player.getAudioChannelCount();
-    }
-
-    @Override
-    public void setAudioOutputListener(@Nullable Runnable listener) {
-        audioOutputListener = listener;
-    }
-
-    private void onAudioOutputChanged() {
-        effect.applyAudioEffect();
-        audioTranslation.onOutputChanged();
-        if (audioOutputListener != null) audioOutputListener.run();
-    }
-
-    @Override
-    public AudioSubtitleTranslation getAudioSubtitleTranslation() {
-        return audioTranslation;
-    }
-
-    @Override
-    public int getAudioSubtitleTranslationError() {
-        int error = getAudioTranslationOutputError();
-        return error == AudioSubtitleTranslation.OUTPUT_PENDING ? R.string.audio_translation_pcm : error;
-    }
-
-    private int getAudioTranslationOutputError() {
-        return AudioSubtitleTranslation.getOutputError(player.getPlaybackPcmCapture().getStatus());
     }
 
     @Override

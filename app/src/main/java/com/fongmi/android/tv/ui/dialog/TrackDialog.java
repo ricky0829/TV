@@ -33,7 +33,6 @@ import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.databinding.DialogTrackBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.track.TrackUtil;
-import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.ui.adapter.TrackAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.FileChooser;
@@ -44,7 +43,7 @@ import com.fongmi.android.tv.utils.Util;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TrackDialog extends BaseBottomSheetDialog implements TrackAdapter.OnClickListener, Player.Listener {
+public final class TrackDialog extends BaseBottomSheetDialog implements TrackAdapter.OnClickListener {
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;

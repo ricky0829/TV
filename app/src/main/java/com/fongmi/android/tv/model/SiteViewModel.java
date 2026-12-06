@@ -24,13 +24,12 @@ public class SiteViewModel extends ViewModel {
 
     private final ViewModelTaskRunner<TaskType> tasks;
     private final ViewModelSearchRunner searches;
-    private boolean loadingHome;
 
     public SiteViewModel() {
         result = new MutableLiveData<>();
         search = new MutableLiveData<>();
         action = new MutableLiveData<>();
-        tasks = new ViewModelTaskRunner<>(TaskType.class, App::post);
+        tasks = new ViewModelTaskRunner<>(TaskType.class);
         searches = new ViewModelSearchRunner();
     }
 
@@ -54,30 +53,7 @@ public class SiteViewModel extends ViewModel {
     }
 
     public void homeContent() {
-        loadingHome = true;
-        loadHomeContent(VodConfig.get().getHome(), false);
-    }
-
-    public void refreshHomeContent(Site site) {
-        if (!site.isEmpty()) loadHomeContent(site, true);
-    }
-
-    private void loadHomeContent(Site site, boolean notifyCategories) {
-        tasks.execute(TaskType.RESULT, Constant.TIMEOUT_VOD, () -> SiteApi.homeContent(site), value -> onHomeContent(site.getKey(), value, notifyCategories), this::handleHomeError);
-    }
-
-    private void onHomeContent(String siteKey, Result value, boolean notifyCategories) {
-        boolean success = value.getCode() == 0;
-        if (!loadingHome && !success) return;
-        loadingHome = false;
-        result.setValue(value);
-        if (notifyCategories && success) RefreshEvent.homeContentLoaded(siteKey, value);
-    }
-
-    private void handleHomeError(Throwable error) {
-        MutableLiveData<Result> output = loadingHome ? result : null;
-        loadingHome = false;
-        handleError(TaskType.RESULT, output, error);
+        execute(TaskType.RESULT, result, () -> SiteApi.homeContent(VodConfig.get().getHome()));
     }
 
     public void categoryContent(String key, String tid, String page, boolean filter, HashMap<String, String> extend) {

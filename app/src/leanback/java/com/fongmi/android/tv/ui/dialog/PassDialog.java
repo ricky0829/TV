@@ -38,7 +38,6 @@ public class PassDialog extends BaseBottomSheetDialog {
     @Override
     protected void initEvent() {
         binding.positive.setOnClickListener(this::onPass);
-        binding.negative.setOnClickListener(view -> dismiss());
         binding.pass.setOnEditorActionListener(this::onDone);
     }
 

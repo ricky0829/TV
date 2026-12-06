@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.player.engine;
 
-import android.net.Uri;
-
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DecoderMode;
@@ -16,9 +14,7 @@ import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.ui.PlayerView;
 
-import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Sub;
-import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.google.gson.JsonObject;
@@ -38,10 +34,6 @@ public interface PlayerEngine {
         return false;
     }
 
-    default boolean canReuseForPreload() {
-        return false;
-    }
-
     Player getPlayer();
 
     @Nullable
@@ -50,18 +42,6 @@ public interface PlayerEngine {
     }
 
     int getAudioChannelCount();
-
-    default void setAudioOutputListener(@Nullable Runnable listener) {
-    }
-
-    @Nullable
-    default AudioSubtitleTranslation getAudioSubtitleTranslation() {
-        return null;
-    }
-
-    default int getAudioSubtitleTranslationError() {
-        return R.string.audio_translation_pcm;
-    }
 
     void release();
 
@@ -123,9 +103,6 @@ public interface PlayerEngine {
     default void clearPreload() {
     }
 
-    default void onTrackRestoreRequested() {
-    }
-
     default void bindPlayerView(PlayerView playerView) {
     }
 
@@ -174,61 +151,6 @@ public interface PlayerEngine {
 
     default boolean addSubtitle(Sub sub) {
         return false;
-    }
-
-    default void retrySubtitleContent(Format format) {
-    }
-
-    default boolean supportsSubtitleTranscript() {
-        return false;
-    }
-
-    SubtitleOffsets getSubtitleOffsets();
-
-    void setSubtitleOffsets(SubtitleOffsets offsets);
-
-    boolean supportsSubtitleOffsets();
-
-    void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
-
-    void restoreSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
-
-    default boolean supportsCurrentSubtitleText(TrackSelectionOverride selection) {
-        return supportsSubtitleTranscript();
-    }
-
-    default String getCurrentSubtitleText(TrackSelectionOverride selection) {
-        return "";
-    }
-
-    boolean supportsBitmapSubtitleOutput();
-
-    Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener);
-
-    @Nullable
-    default Uri getExternalSubtitleUri(TrackSelectionOverride selection) {
-        return null;
-    }
-
-    default int getMatroskaSubtitleTrackNumber(TrackSelectionOverride selection) {
-        return C.INDEX_UNSET;
-    }
-
-    default boolean canAddTranslatedSubtitle() {
-        return false;
-    }
-
-    boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted);
-
-    SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted);
-
-    enum SubtitleAddition {
-        SUBMITTED,
-        MEDIA_ITEM_CONFIGURATION,
-        REJECTED
-    }
-
-    default void cancelPendingSubtitleSelection() {
     }
 
     String getErrorMessage(PlaybackException e);

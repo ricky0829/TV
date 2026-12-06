@@ -17,8 +17,10 @@ public final class PlaybackAction {
         if (engine != null) engine.setText(getEngineText(player));
     }
 
-    public static void toggleSpeed(PlayerManager player, TextView view) {
-        showSpeedHint(view, player.toggleSpeed());
+    public static float toggleSpeed(PlayerManager player, TextView view) {
+        float speed = player.toggleSpeed();
+        showSpeedHint(view, speed);
+        return speed;
     }
 
     public static boolean startSpeedPress(PlayerManager player, TextView view) {
@@ -50,8 +52,8 @@ public final class PlaybackAction {
     }
 
     private static void setSpeedHint(TextView view, float speed) {
-        view.animate().cancel();
         view.setAlpha(1.0f);
+        view.animate().cancel();
         view.setVisibility(View.VISIBLE);
         view.setText(ResUtil.getString(R.string.play_speed_hint, SpeedSetting.format(speed)));
     }

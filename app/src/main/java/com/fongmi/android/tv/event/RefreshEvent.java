@@ -11,14 +11,6 @@ public class RefreshEvent {
         EventBus.getDefault().post(new RefreshEvent(Type.HOME));
     }
 
-    public static void homeContent(String siteKey) {
-        EventBus.getDefault().post(new HomeContent(siteKey));
-    }
-
-    public static void homeContentLoaded(String siteKey, Result result) {
-        EventBus.getDefault().post(new HomeContentLoaded(siteKey, result));
-    }
-
     public static void category() {
         EventBus.getDefault().post(new RefreshEvent(Type.CATEGORY));
     }
@@ -60,10 +52,10 @@ public class RefreshEvent {
     }
 
     private RefreshEvent(Type type) {
-        this(type, null);
+        this.type = type;
     }
 
-    private RefreshEvent(Type type, String path) {
+    public RefreshEvent(Type type, String path) {
         this.type = type;
         this.path = path;
     }

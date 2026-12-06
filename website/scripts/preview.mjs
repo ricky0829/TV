@@ -9,8 +9,6 @@ const { basePath } = JSON.parse(
 );
 
 const root = resolve("out");
-const notFoundPage = await readFile(resolve(root, "404.html"));
-const host = process.env.TV_WEBSITE_PREVIEW_HOST || "127.0.0.1";
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
@@ -21,14 +19,6 @@ const types = {
   ".png": "image/png",
   ".woff2": "font/woff2",
 };
-
-function sendNotFound(request, response) {
-  response.writeHead(404, {
-    "Content-Type": types[".html"],
-    "Cache-Control": "no-store",
-  }).end(request.method === "HEAD" ? undefined : notFoundPage);
-}
-
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, "http://localhost");
@@ -37,7 +27,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (!url.pathname.startsWith(basePath + "/")) {
-      sendNotFound(request, response);
+      response.writeHead(404).end("Not found");
       return;
     }
     let file = resolve(
@@ -64,16 +54,14 @@ const server = createServer(async (request, response) => {
     });
     response.end(request.method === "HEAD" ? undefined : body);
   } catch (error) {
-    if (error.code === "ENOENT" || error.code === "ENOTDIR") {
-      sendNotFound(request, response);
-    } else {
-      response.writeHead(500).end("Unable to serve file");
-    }
+    response
+      .writeHead(
+        error.code === "ENOENT" || error.code === "ENOTDIR" ? 404 : 500,
+      )
+      .end("Unable to serve file");
   }
 });
 
-server.listen(3000, host, () => {
-  const { address, family, port } = server.address();
-  const hostname = family === "IPv6" ? `[${address}]` : address;
-  console.log(`Static preview: http://${hostname}:${port}${basePath}/`);
-});
+server.listen(3000, "127.0.0.1", () =>
+  console.log(`Static preview: http://localhost:3000${basePath}/`),
+);

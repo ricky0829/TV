@@ -21,7 +21,6 @@ import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
-import com.google.android.material.sidesheet.SideSheetDialog;
 
 public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
 
@@ -31,15 +30,12 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
             onBackInvoked();
         }
     };
-    private int sideSheetWidth;
 
     protected abstract ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container);
 
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
-        sideSheetWidth = getSideSheetWidth();
-        if (sideSheetWidth > 0) return BaseSideSheetDialog.createDialog(this);
         BottomSheetDialog dialog = (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
         Window window = dialog.getWindow();
         if (window == null) return dialog;
@@ -83,14 +79,6 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
 
     protected int getMaxHeight() {
         return 0;
-    }
-
-    protected int getSideSheetWidth() {
-        return 0;
-    }
-
-    protected boolean fillsMaxHeight() {
-        return true;
     }
 
     private void setSheet(BottomSheetDialog dialog) {

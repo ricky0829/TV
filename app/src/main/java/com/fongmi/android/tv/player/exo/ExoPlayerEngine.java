@@ -12,7 +12,6 @@ import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
-import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleContent;
@@ -62,8 +61,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     public ExoPlayerEngine(Player.Listener listener) {
         this.effect = new ExoPlayerEffect();
-        PriorityTaskManager priorityTaskManager = new PriorityTaskManager();
-        this.preload = new ExoDiskPreload(priorityTaskManager);
+        this.preload = new ExoDiskPreload();
         this.provider = new ExoErrorMessageProvider();
         this.session = new ExoPlayerSession(effect.getAudioProcessor());
         this.player = session.player();
@@ -90,36 +88,12 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void onAudioTrackInitialized(@NonNull EventTime eventTime, @NonNull AudioSink.AudioTrackConfig audioTrackConfig) {
-        onAudioOutputChanged();
+        effect.applyAudioEffect();
     }
 
     @Override
     public void onAudioTrackReleased(@NonNull EventTime eventTime, @NonNull AudioSink.AudioTrackConfig audioTrackConfig) {
-        onAudioOutputChanged();
-    }
-
-    private void onAudioOutputChanged() {
         effect.applyAudioEffect();
-        audioTranslation.onOutputChanged();
-        if (audioOutputListener != null) audioOutputListener.run();
-    }
-
-    @Override
-    public void setAudioOutputListener(@Nullable Runnable listener) {
-        audioOutputListener = listener;
-    }
-
-    @Override
-    public void onAudioSinkError(@NonNull EventTime eventTime, @NonNull Exception error) {
-        if (eventLogger == null) return;
-        String message = String.valueOf(error.getMessage());
-        int end = message.offsetByCodePoints(0, Math.min(1024, message.codePointCount(0, message.length())));
-        AudioAttributes attributes = player.getAudioAttributes();
-        Log.e("TV-Playback", "player=" + Integer.toHexString(System.identityHashCode(navigation.getPlayer())) + " event=audioSinkError"
-                + " elapsedRealtimeMs=" + eventTime.realtimeMs + " positionMs=" + eventTime.currentPlaybackPositionMs
-                + " playerAudioSessionId=" + player.getAudioSessionId() + " tunnelingSettingEnabled=" + OutputSetting.isTunnelingEnabled()
-                + " playerAudioUsage=" + attributes.usage + " playerAudioFlags=" + attributes.flags
-                + " error=" + message.substring(0, end) + (end < message.length() ? " [truncated]" : ""));
     }
 
     @Override
@@ -147,60 +121,13 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean needsRebuild() {
-        return session.hasSettingsChanged();
-    }
-
-    @Override
-    public boolean canReuseForPreload() {
-        return !session.hasPlaybackSettingsChanged();
-    }
-
-    public void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
-        session.setDolbyVisionOutputPolicy(policy);
-    }
-
-    public void setAudioPassThrough(boolean enabled) {
-        session.setAudioPassThrough(enabled);
-    }
-
-    public void updatePreloadAudioPreference() {
-        session.updatePreloadAudioPreference();
-    }
-
-    public void setTunnelingEnabled(boolean enabled) {
-        session.setTunnelingEnabled(enabled);
+        return session.hasLibassSettingChanged();
     }
 
     @Override
     public Player getPlayer() {
         return navigation.getPlayer();
     }
-
-    @Override
-    public JsonObject getPlaybackLog() {
-        return playbackLog.snapshot();
-    }
-
-    @Override
-    public DiscMenuController getDiscMenuController() {
-        return navigation;
-    }
-
-    @Override
-    public int getAudioSubtitleTranslationError() {
-        int error = getAudioTranslationOutputError();
-        return error == AudioSubtitleTranslation.OUTPUT_PENDING ? R.string.audio_translation_pcm : error;
-    }
-
-    private int getAudioTranslationOutputError() {
-        return AudioSubtitleTranslation.getOutputError(translationTap.getStatus());
-    }
-
-    @Override
-    public AudioSubtitleTranslation getAudioSubtitleTranslation() {
-        return audioTranslation;
-    }
-
 
     @Override
     public JsonObject getPlaybackLog() {
@@ -375,16 +302,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         preloadAttached = false;
         int index = player.getCurrentMediaItemIndex() + 1;
         if (index < player.getMediaItemCount()) player.removeMediaItems(index, player.getMediaItemCount());
-    }
-
-    @Override
-    public void onTrackRestoreRequested() {
-        session.onTrackRestoreRequested();
-    }
-
-    private void clearPreloadQueue() {
-        preloadSpec = null;
-        preloadQueue.clear();
     }
 
     @Override

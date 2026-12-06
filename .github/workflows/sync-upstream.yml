@@ -42,6 +42,26 @@ jobs:
             echo "conflict=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # This fork builds against the prebuilt media3 AARs in the `aar`
+          # release. Newer upstream releases use media3 classes those AARs do
+          # not contain (e.g. SubtitleFontFile, MpvPlayer.VideoOutputOption),
+          # so a merge would never compile. Only auto-merge when upstream's
+          # base version matches tvBaseVersion; bump it after refreshing AARs.
+          UP_NAME=$(git show upstream/fongmi:app/build.gradle | sed -n 's/^[[:space:]]*versionName[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+          FORK_NAME=$(sed -n 's/^tvBaseVersion=//p' gradle.properties | head -1)
+          if [ -n "$UP_NAME" ] && [ -n "$FORK_NAME" ] && [ "$UP_NAME" != "$FORK_NAME" ]; then
+            echo "up_to_date=true" >> "$GITHUB_OUTPUT"
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## 上游同步已跳过"
+              echo
+              echo "上游版本 **$UP_NAME** 与当前预编译 AAR 兼容基线 **$FORK_NAME** 不一致。"
+              echo "合并会引入当前 AAR 不存在的 media3 类（如 SubtitleFontFile、MpvPlayer.VideoOutputOption），导致构建失败。"
+              echo "请先在 \`aar\` Release 更新匹配的 media3 AAR，再把 \`gradle.properties\` 的 \`tvBaseVersion\` 改为新版本。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::上游 $UP_NAME 与 AAR 基线 $FORK_NAME 不匹配，已跳过自动合并"
+            exit 0
+          fi
           BEFORE=$(git rev-parse "HEAD:gradle/libs.versions.toml" 2>/dev/null || true)
           FORK_SHA=$(git rev-parse HEAD)
           echo "fork_sha=$FORK_SHA" >> "$GITHUB_OUTPUT"
@@ -191,7 +211,7 @@ jobs:
           }
           check app/src/leanback/res/layout/view_control_vod_action.xml '@+id/episodes' '控制栏选集按钮'
           check app/src/leanback/res/layout/activity_collect.xml '@+id/sites' '搜索页左侧竖排站点'
-          check app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java 'getEpisodeSpan' '详情页多排选集'
+          check app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java 'setEpisodeRecyclerView' '详情页多排选集'
           check app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java 'renderPlaybackMetadata' '播放页分辨率'
           check app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java 'KeyUtil.isLeftKey' '搜索页左向焦点'
           check app/src/leanback/java/com/fongmi/android/tv/ui/dialog/EpisodeDialog.java 'class EpisodeDialog' '播放中选集弹窗'

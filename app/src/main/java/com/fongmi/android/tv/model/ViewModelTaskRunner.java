@@ -17,16 +17,10 @@ final class ViewModelTaskRunner<T extends Enum<T>> {
 
     private final Map<T, ListenableFuture<?>> futures;
     private final Map<T, AtomicInteger> taskIds;
-    private final Executor callbackExecutor;
 
     ViewModelTaskRunner(Class<T> typeClass) {
-        this(typeClass, MoreExecutors.directExecutor());
-    }
-
-    ViewModelTaskRunner(Class<T> typeClass, Executor callbackExecutor) {
         futures = new EnumMap<>(typeClass);
         taskIds = new EnumMap<>(typeClass);
-        this.callbackExecutor = callbackExecutor;
         for (T type : typeClass.getEnumConstants()) taskIds.put(type, new AtomicInteger(0));
     }
 
@@ -45,13 +39,7 @@ final class ViewModelTaskRunner<T extends Enum<T>> {
                     if (error instanceof CancellationException) return;
                     if (taskId.get() == currentId) onError.accept(error);
                 }
-        ), callbackExecutor);
-    }
-
-    void cancel(T type) {
-        Objects.requireNonNull(taskIds.get(type)).incrementAndGet();
-        ListenableFuture<?> future = futures.remove(type);
-        if (future != null) future.cancel(true);
+        ), MoreExecutors.directExecutor());
     }
 
     void cancel(T type) {
@@ -61,6 +49,7 @@ final class ViewModelTaskRunner<T extends Enum<T>> {
     }
 
     void cancelAll() {
-        for (T type : taskIds.keySet()) cancel(type);
+        futures.values().forEach(future -> future.cancel(true));
+        futures.clear();
     }
 }

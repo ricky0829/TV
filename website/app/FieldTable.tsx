@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { SearchIcon } from "./icons";
 import { filterFields, type Field } from "./config-fields";
 
@@ -39,14 +39,7 @@ export function FieldTable({
             {visible.map((field) => (
               <tr key={field.name}>
                 <td>
-                  <code>
-                    {field.name.split(".").map((part, index) => (
-                      <Fragment key={index}>
-                        {index > 0 && <>.<wbr /></>}
-                        {part}
-                      </Fragment>
-                    ))}
-                  </code>
+                  <code>{field.name}</code>
                   {field.required && <small>必要</small>}
                 </td>
                 <td>{field.type}</td>

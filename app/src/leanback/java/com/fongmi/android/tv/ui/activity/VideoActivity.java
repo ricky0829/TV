@@ -23,6 +23,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.DiscMenuState;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
 import androidx.media3.ui.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -148,28 +149,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     public static void cast(Activity activity, History history) {
-        history = history.copy();
-        history.setVodPic(ImgUtil.cache(history.getVodPic()));
-        Intent intent = createIntent(activity, history.getSiteKey(), history.getVodId(), history.getVodName(), history.getVodPic());
-        intent.putExtra("history", history.toString());
-        intent.putExtra("cast", true);
-        activity.startActivity(intent);
+        start(activity, history.getSiteKey(), history.getVodId(), history.getVodName(), history.getVodPic(), null, false, true);
     }
 
     public static void collect(Activity activity, String key, String id, String name, String pic) {
         start(activity, key, id, name, pic, null, true, false);
-    }
-
-    public static void collect(Activity activity, String key, Vod item) {
-        Intent intent = createIntent(activity, key, item);
-        intent.putExtra("collect", true);
-        activity.startActivity(intent);
-    }
-
-    public static void start(Activity activity, String key, Vod item, String mark) {
-        Intent intent = createIntent(activity, key, item);
-        intent.putExtra("mark", item.getPlayId().isEmpty() ? mark : null);
-        activity.startActivity(intent);
     }
 
     public static void start(Activity activity, String url) {
@@ -189,26 +173,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     public static void start(Activity activity, String key, String id, String name, String pic, String mark, boolean collect, boolean cast) {
-        Intent intent = createIntent(activity, key, id, name, pic);
+        Intent intent = new Intent(activity, VideoActivity.class);
         intent.putExtra("collect", collect);
         intent.putExtra("cast", cast);
         intent.putExtra("mark", mark);
-        activity.startActivity(intent);
-    }
-
-    private static Intent createIntent(Activity activity, String key, Vod item) {
-        Intent intent = createIntent(activity, key, item.getId(), item.getName(), item.getPic());
-        intent.putExtra("playId", item.getPlayId());
-        return intent;
-    }
-
-    private static Intent createIntent(Activity activity, String key, String id, String name, String pic) {
-        Intent intent = new Intent(activity, VideoActivity.class);
         intent.putExtra("name", name);
         intent.putExtra("key", key);
         intent.putExtra("id", id);
         putPic(intent, pic);
-        return intent;
+        activity.startActivity(intent);
     }
 
     private static void putPic(Intent intent, String pic) {
@@ -250,14 +223,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public String getHistoryKey() {
         return getKey().concat(AppDatabase.SYMBOL).concat(getId()).concat(AppDatabase.SYMBOL) + VodConfig.getCid();
-    }
-
-    @Override
-    public History takeCastHistory() {
-        Intent intent = getIntent();
-        History history = History.objectFrom(intent.getStringExtra("history"));
-        intent.removeExtra("history");
-        return history;
     }
 
     private Site getSite() {
@@ -362,8 +327,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.control.action.episodes.setOnClickListener(view -> onEpisodes());
         mBinding.control.action.scale.setOnClickListener(view -> onScale());
         mBinding.control.action.speed.setOnClickListener(view -> onSpeed());
-        mBinding.control.action.speed.setUpListener(this::onSpeedAdd);
-        mBinding.control.action.speed.setDownListener(this::onSpeedSub);
         mBinding.control.action.reset.setOnClickListener(view -> onReset());
         mBinding.control.action.replay.setOnClickListener(view -> onReplay());
         mBinding.control.action.parse.setOnClickListener(view -> onParse());
@@ -389,20 +352,27 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         });
     }
 
-    private int getEpisodeSpan() {
+    private void setEpisodeRecyclerView() {
         int width = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
-        return Math.clamp(width / Math.max(1, ResUtil.dp2px(170)), 3, 8);
+        GridLayoutManager manager = new GridLayoutManager(this, EpisodeAdapter.ADAPTIVE_SPAN_COUNT);
+        mEpisodeAdapter = new EpisodeAdapter(this).adaptive(EpisodeAdapter.ADAPTIVE_SPAN_COUNT, width);
+        manager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return mEpisodeAdapter.getSpanSize(position);
+            }
+        });
+        mBinding.episode.setItemAnimator(null);
+        mBinding.episode.setLayoutManager(manager);
+        mBinding.episode.addItemDecoration(SpaceItemDecoration.adaptive(8));
+        mBinding.episode.setAdapter(mEpisodeAdapter);
     }
 
     private void setRecyclerView() {
         mBinding.flag.setHorizontalSpacing(ResUtil.dp2px(8));
         mBinding.flag.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.flag.setAdapter(mFlagAdapter = new FlagAdapter(this));
-        int span = getEpisodeSpan();
-        mBinding.episode.setItemAnimator(null);
-        mBinding.episode.setLayoutManager(new GridLayoutManager(this, span));
-        mBinding.episode.addItemDecoration(new SpaceItemDecoration(span, 8));
-        mBinding.episode.setAdapter(mEpisodeAdapter = new EpisodeAdapter(this).grid(span));
+        setEpisodeRecyclerView();
         mBinding.quality.setHorizontalSpacing(ResUtil.dp2px(8));
         mBinding.quality.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.quality.setAdapter(mQualityAdapter = new QualityAdapter(this));
@@ -490,16 +460,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
-    public String getVodPlayId() {
-        return Objects.toString(getIntent().getStringExtra("playId"), "");
-    }
-
-    @Override
-    public void clearVodPlayId() {
-        getIntent().removeExtra("playId");
-    }
-
-    @Override
     public boolean isSiteChangeable() {
         return getSite().isChangeable();
     }
@@ -571,8 +531,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         ExternalPlayback.clearOptions(getIntent());
         getIntent().putExtra("key", item.getSiteKey());
         getIntent().putExtra("id", item.getId());
-        getIntent().putExtra("playId", item.getPlayId());
-        if (!item.getPlayId().isEmpty()) getIntent().removeExtra("mark");
         putPic(getIntent(), item.getPic());
         mBinding.scroll.scrollTo(0, 0);
         mClock.setCallback(null);
@@ -701,7 +659,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void loadDanmaku(Result result, History history, Episode episode) {
-        VodPlaybackMedia.searchDanmaku(result, history, episode, () -> isNativePlaybackCurrent() && mVod.isCurrentResult(result), player()::setDanmaku, player()::addDanmaku);
+        VodPlaybackMedia.searchDanmaku(result, history, episode, player()::setDanmaku, player()::addDanmaku);
     }
 
     @Override
@@ -711,7 +669,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         renderFallbackName(item.getName());
         mBinding.video.requestFocus();
         App.removeCallbacks(mR4);
-        renderArtwork(item.getPic());
+        setArtwork(item.getPic());
         checkKeepImg();
         setText(item);
         updateKeep();
@@ -728,7 +686,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (name.isEmpty() && pic.isEmpty()) return;
         if (!name.isEmpty()) renderFallbackName(name);
         if (!name.isEmpty()) setPartAdapter();
-        if (!pic.isEmpty()) renderArtwork(pic);
+        if (!pic.isEmpty()) setArtwork();
         updateKeep();
     }
 
@@ -806,7 +764,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void renderArtwork(String url) {
-        ImgUtil.load(this, url, mArtworkTarget);
+        setArtwork(url);
     }
 
     @Override
@@ -1106,14 +1064,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         hideControl();
     }
 
-    private void onSpeedAdd() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
-    }
-
-    private void onSpeedSub() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
-    }
-
     private boolean onSpeedLong() {
         PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
         return true;
@@ -1240,9 +1190,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void showProgress() {
-        hideCenter();
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
         App.post(mR3, 0);
+        hideCenter();
         hideError();
     }
 
@@ -1265,7 +1215,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void showInfo() {
-        if (isVisible(mBinding.progress.getRoot())) return;
         mBinding.widget.top.setVisibility(View.VISIBLE);
         mBinding.widget.center.setVisibility(View.VISIBLE);
         setSeekPreviewTime(mBinding.widget.duration, mBinding.widget.position, 0);
@@ -1314,11 +1263,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         App.post(mR2, 500);
     }
 
-    private final CustomTarget<Drawable> mArtworkTarget = new CustomTarget<>() {
-        @Override
-        public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-            mBinding.player.setDefaultArtwork(resource);
-        }
+    private void setArtwork(String url) {
+        mHistory.setVodPic(url);
+        setArtwork();
+    }
 
     private void setArtwork() {
         ImgUtil.load(this, mHistory.getVodPic(), mArtworkTarget);
@@ -1732,9 +1680,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         setSeekPreviewTime(mBinding.widget.duration, mBinding.widget.position, time);
         mBinding.widget.statusIcon.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
         hideProgress();
-        mBinding.widget.center.setVisibility(View.VISIBLE);
-        setSeekPreviewTime(mBinding.widget.duration, mBinding.widget.position, time);
-        mBinding.widget.statusIcon.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
     }
 
     @Override
@@ -1835,7 +1780,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mInput.cancelSeek();
         mClock.release();
         saveHistory(true);
-        if (isBindingOwner()) DanmakuApi.cancelAutomaticSearch();
+        DanmakuApi.cancel();
         RefreshEvent.keep();
         App.removeCallbacks(mR1, mR2, mR3, mR4);
         super.onDestroy();

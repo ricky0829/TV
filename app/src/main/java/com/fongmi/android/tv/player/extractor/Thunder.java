@@ -3,7 +3,6 @@ package com.fongmi.android.tv.player.extractor;
 import android.content.ContentResolver;
 import android.net.Uri;
 
-import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Result;

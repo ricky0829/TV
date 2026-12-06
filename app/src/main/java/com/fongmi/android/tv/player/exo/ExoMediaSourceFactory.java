@@ -1,9 +1,7 @@
 package com.fongmi.android.tv.player.exo;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.media3.common.C;
-import androidx.media3.common.HlsAdTimeline;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.LocalClearKeyLicense;
 import androidx.media3.database.StandaloneDatabaseProvider;
@@ -17,14 +15,11 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
-import androidx.media3.exoplayer.hls.HlsManifest;
-import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2;
 import androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
-import androidx.media3.exoplayer.source.WrappingMediaSource;
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier;
 import androidx.media3.exoplayer.text.SubtitleTranscript;
 import androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory;
@@ -47,9 +42,6 @@ import com.github.catvod.utils.UriUtil;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
-
-import okhttp3.Call;
 
 public class ExoMediaSourceFactory implements MediaSource.Factory {
 

@@ -4,6 +4,7 @@ import android.graphics.Rect;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.utils.ResUtil;
@@ -12,20 +13,35 @@ public class SpaceItemDecoration extends RecyclerView.ItemDecoration {
 
     private final int spacing;
     private final int spanCount;
+    private final boolean spanIndexed;
 
     public SpaceItemDecoration(int spacing) {
         this(-1, spacing);
     }
 
     public SpaceItemDecoration(int spanCount, int spacing) {
+        this(spanCount, spacing, false);
+    }
+
+    private SpaceItemDecoration(int spanCount, int spacing, boolean spanIndexed) {
         this.spanCount = spanCount;
         this.spacing = ResUtil.dp2px(spacing);
+        this.spanIndexed = spanIndexed;
+    }
+
+    public static SpaceItemDecoration adaptive(int spacing) {
+        return new SpaceItemDecoration(-1, spacing, true);
     }
 
     @Override
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, RecyclerView parent, @NonNull RecyclerView.State state) {
         int position = parent.getChildAdapterPosition(view);
-        if (position >= 0 && spanCount == -1) {
+        if (position >= 0 && spanIndexed && view.getLayoutParams() instanceof GridLayoutManager.LayoutParams) {
+            int spanIndex = ((GridLayoutManager.LayoutParams) view.getLayoutParams()).getSpanIndex();
+            outRect.left = spanIndex <= 0 ? 0 : spacing;
+            outRect.right = 0;
+            outRect.top = position > 0 && spanIndex <= 0 ? spacing : 0;
+        } else if (position >= 0 && spanCount == -1) {
             outRect.left = position == 0 ? 0 : spacing / 2;
             outRect.right = position == parent.getAdapter().getItemCount() - 1 ? 0 : spacing / 2;
         } else if (position >= 0 && spanCount > 0) {

@@ -29,11 +29,11 @@ function JsonCode({ text }: { text: string }) {
 }
 
 export function CodeBlock({
-  label,
+  label = "JSON",
   path,
   children,
 }: {
-  label: string;
+  label?: string;
   path?: string;
   children: string;
 }) {

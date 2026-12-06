@@ -4,7 +4,6 @@ import android.net.Uri;
 import android.os.Environment;
 import android.system.ErrnoException;
 import android.system.Os;
-import android.system.OsConstants;
 
 import com.github.catvod.Runtime;
 import com.orhanobut.logger.Logger;
@@ -266,14 +265,6 @@ public class Path {
         try {
             copyOrThrow(in, out);
         } catch (IOException ignored) {
-        }
-    }
-
-    public static void deleteIfExists(File file) throws IOException {
-        try {
-            Os.remove(file.getAbsolutePath());
-        } catch (ErrnoException e) {
-            if (e.errno != OsConstants.ENOENT) throw new IOException("Unable to delete " + file, e);
         }
     }
 

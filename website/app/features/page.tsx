@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function FeaturesPage() {
   return (
     <DocsLayout
-      title="App 功能"
+      title="認識影視TV"
       lead="為 Android 電視與手機設計，加入自己的來源即可開始使用。"
     >
       <div className="wrap feature-page">
@@ -22,18 +22,13 @@ export default function FeaturesPage() {
               <h2>{title}</h2>
               <p className="feature-meta">{meta}</p>
               <p className="feature-copy">{copy}</p>
-              {id === "subtitles" && (
-                <Link className="inline-link" href="/translation">查看自訂翻譯服務</Link>
-              )}
-              {id === "danmaku" && (
-                <Link className="inline-link" href="/danmaku">查看彈幕搜尋接口</Link>
-              )}
             </article>
           ))}
         </section>
         <section className="start-panel">
           <div>
-            <h2>播放指令</h2>
+            <p className="start-label">自訂播放控制</p>
+            <h2>常用操作，一鍵執行。</h2>
             <p>
               用指令按鈕調整倍速、音量、延遲與影片縮放。
             </p>
@@ -44,13 +39,14 @@ export default function FeaturesPage() {
         </section>
         <section className="start-panel">
           <div>
-            <h2>配置字典</h2>
+            <p className="start-label">開始使用</p>
+            <h2>第一次使用，從配置開始。</h2>
             <p>
               加入點播或直播配置，載入自己的站點與頻道。
             </p>
           </div>
           <Link className="button primary" href="/config">
-            查看配置字典 <span aria-hidden="true">→</span>
+            查看配置字典 <span>→</span>
           </Link>
         </section>
       </div>

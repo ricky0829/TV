@@ -1,7 +1,6 @@
 import com.fongmi.gradle.AbiApkPackaging
 import com.fongmi.gradle.PrepareRuntimeIconTask
 import com.fongmi.gradle.PrepareRuntimeTask
-import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
     alias libs.plugins.android.application
@@ -12,8 +11,7 @@ def module = providers.gradleProperty('tvRuntimeModule').getOrElse('')
 def profile = AbiApkPackaging.RUNTIME_PROFILES[module]
 def engines = [python: 'chaquo', nodejs: 'nodejs', quickjs: 'quickjs', thunder: 'thunder']
 def engine = engines[module]
-def hasCode = profile?.entryClass != null
-if (!profile) throw new GradleException('Set -PtvRuntimeModule=' + AbiApkPackaging.RUNTIME_PROFILES.keySet().join('|'))
+if (!profile) throw new GradleException('Set -PtvRuntimeModule=python|nodejs|quickjs|thunder|bdj|mpv')
 
 def repository = layout.projectDirectory.dir('..')
 def appDirectory = repository.dir('app')
@@ -55,7 +53,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInteger()
         versionCode = requestedVersionCode
         versionName = requestedVersionName
-        manifestPlaceholders = [runtimeLabel: profile.label, runtimeIcon: "ic_module_${module}".toString(), runtimeHasCode: hasCode]
+        manifestPlaceholders = [runtimeLabel: profile.label, runtimeIcon: "ic_module_${module}".toString(), runtimeHasCode: engine != null]
     }
 
     flavorDimensions = ['abi']
@@ -87,7 +85,7 @@ android {
     }
 
     compileOptions {
-        coreLibraryDesugaringEnabled = hasCode
+        coreLibraryDesugaringEnabled = engine != null
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
@@ -125,17 +123,8 @@ android {
 
 dependencies {
     compileOnly project(':catvod')
-    if (engine != null) implementation(project(":${engine}")) {
-        if (module == 'python') exclude group: 'org.jetbrains', module: 'annotations'
-    }
-    if (hasCode) coreLibraryDesugaring libs.desugar
-    if (module == 'ocr') {
-        implementation libs.mlkit.text.recognition
-        implementation libs.mlkit.text.recognition.chinese
-        implementation libs.mlkit.text.recognition.japanese
-        implementation libs.mlkit.text.recognition.korean
-    }
-    if (module == 'silero') implementation libs.onnxruntime.android
+    if (engine != null) implementation project(":${engine}")
+    if (engine != null) coreLibraryDesugaring libs.desugar
     if (module == 'quickjs') quickjsNative files(repository.file('quickjs/libs/runtime-release.aar'))
 }
 
@@ -152,18 +141,7 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         archive = appDirectory.dir(providers.gradleProperty('tvBdjRuntimeDirectory')).map { it.file("j2re-zero-${abi}.zip") }
     } else if (module == 'mpv') {
         archive = repository.file('app/libs/lib-mpvplayer-release.aar')
-    } else if (module == 'silero') {
-        def onnx = variant.runtimeConfiguration.incoming.artifactView {
-            componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.microsoft.onnxruntime' && id.module == 'onnxruntime-android' }
-        }.files
-        archive = layout.file(onnx.elements.map { artifacts ->
-            if (artifacts.size() != 1) throw new GradleException('Expected one ONNX Runtime AAR')
-            return artifacts.first().asFile
-        })
     }
-    def ocrArchives = module == 'ocr' ? variant.runtimeConfiguration.incoming.artifactView {
-        componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.google.mlkit' && id.module.startsWith('text-recognition') }
-    }.files : null
     def payload = tasks.register("prepare${variant.name.capitalize()}Runtime", PrepareRuntimeTask) { task ->
         task.module.set(module)
         task.abi.set(abi)
@@ -174,11 +152,9 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         if (module == 'quickjs') task.bridgeArchive.set(bridgeArchive)
         if (module == 'python') task.cxxAar.set(repository.file('app/libs/lib-mpvplayer-release.aar'))
         if (module == 'mpv') task.ffmpegAar.set(repository.file('app/libs/lib-decoder-ffmpeg-release.aar'))
-        if (ocrArchives != null) task.ocrArchives.from(ocrArchives)
-        if (module == 'silero') task.sileroAssets.set(layout.projectDirectory.dir('src/silero/assets/speech'))
         task.outputDirectory.set(layout.buildDirectory.dir("generated/${variant.name}/payload"))
     }
-    if (AbiApkPackaging.stagesRuntimeJni(module)) variant.sources.jniLibs.addGeneratedSourceDirectory(payload, { it.jniDirectory })
+    if (!(module in ['python', 'nodejs', 'thunder'])) variant.sources.jniLibs.addGeneratedSourceDirectory(payload, { it.jniDirectory })
     variant.sources.assets.addGeneratedSourceDirectory(payload, { it.assetsDirectory })
     variant.sources.res.addGeneratedSourceDirectory(icon, { it.resourceDirectory })
     variant.outputs.each { it.outputFileName.set("runtime-${module}-${abi.replace('-', '_')}.apk") }

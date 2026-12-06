@@ -8,7 +8,6 @@ import android.view.View;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import com.fongmi.android.tv.App;
@@ -22,10 +21,7 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Task;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
@@ -36,29 +32,17 @@ final class ExternalFontSelector {
     private final ActivityResultLauncher<Intent> launcher;
     private final Listener listener;
     private final Fragment fragment;
-    private final boolean subtitles;
 
     @Nullable private ChipGroup group;
-    @Nullable private AlertDialog faceDialog;
     @Nullable private ExternalFont.Item selected;
     @Nullable private List<ExternalFont.Entry> entries;
     private boolean progressVisible;
     private boolean loading;
-    private int loadGeneration;
-
-    static ExternalFontSelector forSubtitles(Fragment fragment, Listener listener) {
-        return new ExternalFontSelector(fragment, listener, true);
-    }
 
     ExternalFontSelector(Fragment fragment, Listener listener) {
-        this(fragment, listener, false);
-    }
-
-    private ExternalFontSelector(Fragment fragment, Listener listener, boolean subtitles) {
         this.fragment = fragment;
         this.listener = listener;
-        this.subtitles = subtitles;
-        this.launcher = fragment.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> FileChooser.getUri(result, this::openFont));
+        this.launcher = fragment.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> FileChooser.getUri(result, this::importFont));
     }
 
     void bind(ChipGroup group, @Nullable ExternalFont.Item selected) {
@@ -69,11 +53,8 @@ final class ExternalFontSelector {
     }
 
     void release() {
-        loadGeneration++;
-        loading = false;
         group = null;
         entries = null;
-        dismissFaceDialog();
         dismissProgress();
     }
 
@@ -136,7 +117,7 @@ final class ExternalFontSelector {
 
     private void addImportChip(ChipGroup group) {
         Chip chip = createChip(group);
-        chip.setText(subtitles ? R.string.playback_font_choose : R.string.playback_font_import);
+        chip.setText(R.string.playback_font_import);
         chip.setCheckable(false);
         chip.setEnabled(!loading);
         chip.setOnClickListener(this::onImport);
@@ -160,7 +141,7 @@ final class ExternalFontSelector {
         listener.onSelected(font);
     }
 
-    private void openFont(Uri uri) {
+    private void importFont(Uri uri) {
         if (!fragment.isAdded() || loading) return;
         loading = true;
         render();
@@ -178,69 +159,11 @@ final class ExternalFontSelector {
         }
     }
 
-    private void postResult(int generation, Runnable callback) {
-        App.post(() -> {
-            if (generation == loadGeneration) callback.run();
-        });
-    }
-
-    private void readOriginalFont(Uri uri, int generation) {
-        try {
-            File file = FileChooser.getLocalFile(uri);
-            if (file == null) throw new IOException(ResUtil.getString(R.string.error_file_open));
-            List<ExternalFont.Entry> faces = ExternalFont.readSubtitleFile(file);
-            postResult(generation, () -> onOriginalFontRead(faces));
-        } catch (IOException | SecurityException e) {
-            postResult(generation, () -> onImportFailed(e));
-        }
-    }
-
-    private void onOriginalFontRead(List<ExternalFont.Entry> faces) {
-        loading = false;
-        dismissProgress();
-        ChipGroup group = this.group;
-        if (group == null || !fragment.isAdded()) return;
-        if (faces.size() == 1) {
-            selectNewFont(faces.get(0).item());
-            return;
-        }
-        render();
-        showFaceDialog(group, faces);
-    }
-
-    private void showFaceDialog(ChipGroup group, List<ExternalFont.Entry> faces) {
-        CharSequence[] names = faces.stream().map(entry -> entry.item().displayName()).toArray(CharSequence[]::new);
-        faceDialog = new MaterialAlertDialogBuilder(group.getContext()).setTitle(faces.get(0).item().fileName()).setItems(names, (dialog, which) -> selectNewFont(faces.get(which).item())).create();
-        faceDialog.setOnDismissListener(dialog -> {
-            if (faceDialog == dialog) faceDialog = null;
-        });
-        faceDialog.show();
-    }
-
-    private void dismissFaceDialog() {
-        AlertDialog dialog = faceDialog;
-        faceDialog = null;
-        if (dialog != null) dialog.dismiss();
-    }
-
-    private void importFontFile(Uri uri, int generation) {
-        try {
-            ExternalFont.Item font = ExternalFont.importFrom(uri);
-            postResult(generation, () -> onImported(font));
-        } catch (Exception e) {
-            postResult(generation, () -> onImportFailed(e));
-        }
-    }
-
     private void onImported(ExternalFont.Item font) {
         loading = false;
         dismissProgress();
         if (group == null || !fragment.isAdded()) return;
         Notify.show(ResUtil.getString(R.string.playback_font_imported, font.displayName()));
-        selectNewFont(font);
-    }
-
-    private void selectNewFont(ExternalFont.Item font) {
         selected = font;
         entries = null;
         loadFonts();
@@ -260,7 +183,7 @@ final class ExternalFontSelector {
         dismissProgress();
         if (group == null || !fragment.isAdded()) return;
         render();
-        Notify.show(Notify.getError(subtitles ? R.string.playback_font_load_failed : R.string.playback_font_import_failed, error));
+        Notify.show(Notify.getError(R.string.playback_font_import_failed, error));
     }
 
     private void dismissProgress() {
