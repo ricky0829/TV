@@ -15,6 +15,7 @@ import androidx.media3.common.MediaChapter;
 import androidx.media3.common.MediaEdition;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
@@ -37,6 +38,9 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.impl.ParseCallback;
+import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
+import com.fongmi.android.tv.player.audio.AudioTranslationService;
+import com.fongmi.android.tv.player.audio.AudioTranslationService.Route;
 import com.fongmi.android.tv.player.effect.PlayerEffectManager;
 import com.fongmi.android.tv.player.effect.audio.AudioEffectBands;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
@@ -51,6 +55,10 @@ import com.fongmi.android.tv.player.mpv.MpvScriptSession;
 import com.fongmi.android.tv.player.mpv.MpvScripts;
 import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.player.parse.ParseJob;
+import com.fongmi.android.tv.player.subtitle.LiveBitmapSubtitleOcr;
+import com.fongmi.android.tv.player.subtitle.LiveSubtitleTranslation;
+import com.fongmi.android.tv.player.subtitle.PrefetchedAudioSubtitleTranslation;
+import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.server.LogSession;
 import com.fongmi.android.tv.setting.DanmakuSetting;
@@ -58,9 +66,14 @@ import com.fongmi.android.tv.setting.DecodeSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SpeedSetting;
+import com.fongmi.android.tv.setting.AudioTranslationSetting;
+import com.fongmi.android.tv.ui.custom.LiveSubtitleOverlay;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
 import com.fongmi.android.tv.utils.Util;
+import com.github.catvod.runtime.OcrRuntime;
+import com.github.catvod.utils.RuntimeModule;
 import com.google.common.net.HttpHeaders;
 import com.google.gson.JsonObject;
 
@@ -68,6 +81,7 @@ import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -81,7 +95,6 @@ public class PlayerManager implements ParseCallback {
     private PendingPreload pendingPreload;
     private PendingPreload queuedPreload;
     private PlayerEngine engine;
-    private VideoSize videoSize;
     private ParseJob parseJob;
     private PlaySpec spec;
     private Player player;
@@ -101,6 +114,15 @@ public class PlayerManager implements ParseCallback {
     private final List<Track> pendingTrackRestore = new ArrayList<>();
 
     public PlayerManager(Callback callback) {
+        this(callback, new SubtitleTranslation(), new LiveSubtitleTranslation());
+    }
+
+    PlayerManager(Callback callback, SubtitleTranslation subtitleTranslation, LiveSubtitleTranslation liveSubtitleTranslation) {
+        this(callback, subtitleTranslation, liveSubtitleTranslation, new PrefetchedAudioSubtitleTranslation());
+    }
+
+    PlayerManager(Callback callback, SubtitleTranslation subtitleTranslation, LiveSubtitleTranslation liveSubtitleTranslation,
+                  PrefetchedAudioSubtitleTranslation prefetchedAudioTranslation) {
         this.callback = callback;
         this.runnable = this::onPlayTimeout;
         this.pendingStartPositionMs = C.TIME_UNSET;
@@ -118,8 +140,10 @@ public class PlayerManager implements ParseCallback {
         clearSpeedPressState();
         if (player != null) player.removeListener(listener);
         if (engine != null) engine.release();
+        subtitleTranslation.retainPublications(List.of());
         engine = null;
         player = null;
+        audioPassThroughChange = null;
     }
 
     public Player getPlayer() {
@@ -293,10 +317,6 @@ public class PlayerManager implements ParseCallback {
         return getVideoHeight() > getVideoWidth();
     }
 
-    public boolean isLandscape() {
-        return getVideoWidth() > getVideoHeight();
-    }
-
     public boolean isLive() {
         return player.getCurrentMediaItem() != null && (timeshift.isActive() || player.isCurrentMediaItemLive());
     }
@@ -334,11 +354,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     public int getVideoWidth() {
-        return videoSize == null ? 0 : videoSize.width;
+        return player == null ? 0 : player.getVideoSize().width;
     }
 
     public int getVideoHeight() {
-        return videoSize == null ? 0 : videoSize.height;
+        return player == null ? 0 : player.getVideoSize().height;
     }
 
     public long getPosition() {
@@ -387,6 +407,14 @@ public class PlayerManager implements ParseCallback {
 
     public int getAudioSettingError() {
         return effects.getAudioSettingError();
+    }
+
+    @Nullable
+    public Runnable observeAudioOutput(Runnable listener) {
+        PlayerEngine current = engine;
+        if (current == null) return null;
+        current.setAudioOutputListener(listener);
+        return () -> current.setAudioOutputListener(null);
     }
 
     public boolean canSetVideoSetting() {
@@ -439,10 +467,23 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void setSub(Sub sub) {
-        if (sub == null || sub.isEmpty()) return;
-        if (spec != null) spec.setSub(sub);
-        if (engine.addSubtitle(sub)) play();
-        else startCurrent();
+        if (sub == null || sub.isEmpty() || spec == null || engine == null) return;
+        invalidateSubtitleTranslationSelection();
+        engine.cancelPendingSubtitleSelection();
+        PlaySpec current = spec;
+        long attempt = playbackAttempt;
+        long revision = subtitleSelectionRevision;
+        PlayerEngine.SubtitleAddition addition = engine.addSubtitle(sub, added -> {
+            if (spec != current || playbackAttempt != attempt || subtitleSelectionRevision != revision) return;
+            if (added) current.setSub(sub);
+            else Notify.show(R.string.error_subtitle_add);
+        });
+        if (addition == PlayerEngine.SubtitleAddition.MEDIA_ITEM_CONFIGURATION) {
+            current.setSub(sub);
+            startCurrent();
+        } else if (addition == PlayerEngine.SubtitleAddition.REJECTED) {
+            Notify.show(R.string.error_subtitle_add);
+        }
     }
 
     public boolean selectChapter(MediaChapter chapter) {
@@ -470,6 +511,7 @@ public class PlayerManager implements ParseCallback {
 
     public void applySubtitleStyle() {
         if (engine != null) engine.applySubtitleStyle();
+        liveSubtitleOverlay.applyStyle();
     }
 
     public SubtitleSelectionState getSubtitleSelectionState() {
@@ -513,9 +555,36 @@ public class PlayerManager implements ParseCallback {
     }
 
     public float setSpeed(float speed) {
-        if (!player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) return getSpeed();
+        if (!applySpeed(speed)) return getSpeed();
+        clearSpeedPressState();
+        float applied = getSpeed();
+        MediaItem item = player.getCurrentMediaItem();
+        if (item != null && !isEmpty() && item.mediaId.equals(getKey()) && !isLive()) callback.onSpeedChanged(applied);
+        return applied;
+    }
+
+    private boolean applySpeed(float speed) {
+        if (!player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) return false;
         player.setPlaybackParameters(player.getPlaybackParameters().withSpeed(SpeedSetting.clamp(speed)));
-        return getSpeed();
+        return true;
+    }
+
+    public boolean startSpeedPress(float speed) {
+        float previous = getSpeed();
+        if (!applySpeed(speed)) return false;
+        if (Float.isNaN(speedBeforePress)) speedBeforePress = previous;
+        return true;
+    }
+
+    public void endSpeedPress() {
+        if (Float.isNaN(speedBeforePress)) return;
+        float speed = speedBeforePress;
+        clearSpeedPressState();
+        applySpeed(speed);
+    }
+
+    private void clearSpeedPressState() {
+        speedBeforePress = Float.NaN;
     }
 
     public boolean startSpeedPress(float speed) {
@@ -726,7 +795,9 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clear() {
+        cancelSubtitleTranslation();
         spec = null;
+        updateSubtitleOutputVisibility();
     }
 
     public boolean preload(PlaySpec spec, long startPositionMs, Object tag) {
@@ -750,11 +821,17 @@ public class PlayerManager implements ParseCallback {
 
     public void bindPlayerView(PlayerView playerView) {
         if (engine != null) engine.bindPlayerView(playerView);
+        liveSubtitleOverlay.bind(playerView);
+    }
+
+    public void unbindPlayerView(PlayerView playerView) {
+        liveSubtitleOverlay.unbind(playerView);
     }
 
     public void resetTrack() {
         pendingTrackRestore.clear();
         TrackUtil.reset(player);
+        refreshPreloadAudioSelection();
     }
 
     private void handleRefreshError(PlaybackException e) {
@@ -847,6 +924,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void start(PlaySpec spec, long timeout, long startPositionMs) {
+        stopParse();
         this.spec = spec;
         setMediaItem(timeout, startPositionMs, true);
     }
@@ -992,6 +1070,7 @@ public class PlayerManager implements ParseCallback {
 
     @Override
     public void onParseSuccess(Map<String, String> headers, String url, String from) {
+        parseJob = null;
         if (!TextUtils.isEmpty(from)) Notify.show(ResUtil.getString(R.string.parse_from, from));
         if (headers != null) headers.remove(HttpHeaders.RANGE);
         if (spec != null) spec.setHeaders(headers);
@@ -1002,6 +1081,7 @@ public class PlayerManager implements ParseCallback {
 
     @Override
     public void onParseError() {
+        parseJob = null;
         pendingStartPositionMs = C.TIME_UNSET;
         callback.onError(ResUtil.getString(R.string.error_play_parse));
     }
@@ -1169,8 +1249,36 @@ public class PlayerManager implements ParseCallback {
         }
 
         @Override
-        public void onVideoSizeChanged(@NonNull VideoSize size) {
-            videoSize = size;
+        public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
+            if (liveBitmapTranslation == null) liveSubtitleTranslation.clearCue();
+            PendingPreload preload = queuedPreload;
+            if (preload == null || newPosition.mediaItem == null) return;
+            long duration = getPreviousDuration(oldPosition.mediaItemIndex);
+            PlaySpec next = engine.consumePreload(newPosition.mediaItem);
+            if (next != preload.spec()) return;
+            applyPreloadTransition(preload, next, oldPosition.contentPositionMs, duration);
+        }
+
+        @Override
+        public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_READY || state == Player.STATE_ENDED) App.removeCallbacks(runnable);
+            if (state == Player.STATE_ENDED) rememberAudioTranslationForEpisode();
+            if (liveBitmapTranslation != null && state == Player.STATE_ENDED) liveBitmapTranslation.ocr.clear();
+            if (state == Player.STATE_READY) {
+                if (liveBitmapTranslation != null) liveSubtitleTranslation.onInputChanged();
+                refreshAttempted = false;
+                MediaItem item = player.getCurrentMediaItem();
+                if (item != null && spec != null && Objects.equals(item.mediaId, spec.getKey())) retainSubtitlePublications();
+                startPreloadIfReady();
+            }
+        }
+
+        @Override
+        public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {
+            if (state.phase == DiscMenuState.PHASE_OPENING) {
+                App.removeCallbacks(runnable);
+                clearPreload();
+            }
         }
 
         @Override

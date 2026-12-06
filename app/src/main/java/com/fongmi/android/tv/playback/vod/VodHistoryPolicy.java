@@ -16,13 +16,19 @@ import com.github.catvod.utils.Task;
 
 public class VodHistoryPolicy {
 
-    public History findOrCreate(String key, String mark, Vod item) {
-        History history = History.find(key);
+    public History findOrCreate(String key, String mark, Vod item, History history) {
+        if (history == null) {
+            history = History.find(key);
+        } else if (!key.equals(history.getKey())) {
+            history.setKey(key);
+            history.setCid(VodConfig.getCid());
+        }
         history = history == null ? create(key, item) : history;
         if (!TextUtils.isEmpty(mark)) history.setVodRemarks(mark);
         if (Setting.isIncognito()) history.delete();
         item.checkName(history.getVodName());
         history.setVodName(item.getName());
+        history.setVodPic(item.getPic());
         return history;
     }
 
@@ -89,6 +95,10 @@ public class VodHistoryPolicy {
     }
 
     public void updateEpisode(History history, Flag flag, Episode episode) {
+        updateEpisode(history, flag, episode, false);
+    }
+
+    public void updateEpisode(History history, Flag flag, Episode episode, boolean matchId) {
         if (history == null || flag == null || episode == null) return;
         boolean match = matchesEpisode(history, flag, episode);
         if (!match) history.setPosition(C.TIME_UNSET);

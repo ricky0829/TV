@@ -68,7 +68,7 @@ public class History implements Diffable<History> {
     private transient long saveTime;
 
     public History() {
-        this.speed = 1;
+        this.speed = SpeedSetting.NORMAL;
         this.scale = -1;
         this.ending = C.TIME_UNSET;
         this.opening = C.TIME_UNSET;
@@ -242,7 +242,7 @@ public class History implements Diffable<History> {
     }
 
     public float getSpeed() {
-        return speed;
+        return Float.isFinite(speed) && speed > 0 ? speed : SpeedSetting.NORMAL;
     }
 
     public void setSpeed(float speed) {

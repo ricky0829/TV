@@ -35,7 +35,7 @@ public class Sub {
         sub.url = url;
         sub.name = name;
         sub.flag = C.SELECTION_FLAG_FORCED;
-        sub.format = TrackUtil.getSubtitleMimeType(sub.name);
+        sub.format = SubtitleFile.getMimeType(name, UriUtil.path(url));
         return sub;
     }
 

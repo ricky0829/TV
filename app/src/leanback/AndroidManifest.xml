@@ -249,8 +249,12 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:screenOrientation="sensorLandscape" />
 
+        <activity android:name=".ui.activity.TranslationServicesActivity" />
+
+        <activity android:name=".ui.activity.SubtitleServicesActivity" />
+
         <activity
-            android:name=".ui.activity.SettingDecodeActivity"
+            android:name=".ui.activity.SettingOutputActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:screenOrientation="sensorLandscape" />
 

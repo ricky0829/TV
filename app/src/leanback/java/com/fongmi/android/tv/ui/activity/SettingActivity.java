@@ -222,10 +222,6 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         SettingPlayerActivity.start(this);
     }
 
-    private void onDanmaku(View view) {
-        SettingDanmakuActivity.start(this);
-    }
-
     private void onVersion(View view) {
         Updater.get().start(this, true);
     }

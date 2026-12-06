@@ -24,7 +24,15 @@ public interface VodPlaybackHost {
 
     String getVodMark();
 
+    String getVodPlayId();
+
+    void clearVodPlayId();
+
     String getHistoryKey();
+
+    default History takeCastHistory() {
+        return null;
+    }
 
     boolean isSiteChangeable();
 
@@ -63,6 +71,10 @@ public interface VodPlaybackHost {
     void prepareSource(Vod item);
 
     void stopPlaybackForRefresh();
+
+    default void stopPlaybackForEpisodeTransition() {
+        stopPlaybackForRefresh();
+    }
 
     void resetPlaybackForError(String msg);
 

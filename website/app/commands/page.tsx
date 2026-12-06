@@ -49,13 +49,14 @@ export default function CommandsPage() {
         <div className="docs-content">
           <section id="start">
             <h2>新增指令按鈕</h2>
+            <p><b>Exo</b></p>
             <ol>
               <li>播放時，開啟控制列的「指令」。</li>
               <li>按「新增」，填入名稱、貼上指令。</li>
               <li>儲存後，按一下即可執行。</li>
             </ol>
             <p>
-              mpv：進入「腳本」→「按鈕」→「新增」→「新增指令按鈕」。
+              <b>mpv</b> 進入「腳本」→「按鈕」→「新增」→「新增指令按鈕」。
               每個按鈕填一條指令，不需加上 <code>mp.commandv(...)</code>。
             </p>
             <p>各區塊會標示支援的播放器；表內指令可直接複製。</p>

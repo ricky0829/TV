@@ -7,10 +7,14 @@ import com.github.catvod.utils.Path;
 import com.github.catvod.utils.UriUtil;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.file.Files;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
+import java.util.function.BooleanSupplier;
+
+import okhttp3.Request;
+import okio.ByteString;
 
 public final class SubtitleArchive {
 
@@ -19,22 +23,21 @@ public final class SubtitleArchive {
     private static final int MAX_ENTRIES = 256;
     private static final long MAX_DOWNLOAD_BYTES = 32L * 1024 * 1024;
     private static final long MAX_EXTRACTED_BYTES = 128L * 1024 * 1024;
-    private static final String[] EXTENSIONS = {".srt", ".ass", ".ssa", ".vtt", ".ttml", ".xml", ".dfxp"};
 
     public static boolean isZip(String name, String url) {
-        return hasExtension(name, ZIP) || hasExtension(url, ZIP);
+        return ZIP.equals(getFileExtension(name, url));
     }
 
     public static boolean isSupported(String name, String url) {
-        return isSubtitle(name) || isSubtitle(url) || isZip(name, url);
+        return !getFileExtension(name, url).isEmpty();
     }
 
-    public static File getDir(String url) {
-        return Path.cache(CACHE_DIR + getKey(url));
+    public static Download createDownload(String name, Request request) {
+        return new Download(request, getFile(name, request.url().toString())).maxBytes(MAX_DOWNLOAD_BYTES);
     }
 
-    public static Download createDownload(String name, String url) {
-        return Download.create(url, getFile(name, url)).maxBytes(MAX_DOWNLOAD_BYTES);
+    public static List<File> unzip(File archive, String url, BooleanSupplier canceled) throws IOException {
+        return unzip(archive, Path.cache(CACHE_DIR + getKey(url)), canceled);
     }
 
     public static List<File> unzip(File archive, File dir) {
@@ -43,11 +46,39 @@ public final class SubtitleArchive {
         return findSubtitles(dir);
     }
 
-    private static List<File> findSubtitles(File dir) {
+    private static List<File> extractSubtitles(File archive, java.nio.file.Path root, java.nio.file.Path staging, BooleanSupplier canceled) throws IOException {
+        File snapshot = Files.copy(archive.toPath(), staging.resolve("subtitle.zip")).toFile();
+        checkCanceled(canceled);
+        String hash = ByteString.of(Crypto.sha256(snapshot)).hex();
+        File published = root.resolve(hash).toFile();
+        if (published.isDirectory()) return findSubtitles(published);
+        File extracted = Files.createDirectory(staging.resolve("files")).toFile();
+        Archive.extractZip(snapshot, extracted, MAX_ENTRIES, MAX_EXTRACTED_BYTES);
+        if (findSubtitles(extracted).isEmpty()) return List.of();
+        publish(extracted, published, canceled);
+        return findSubtitles(published);
+    }
+
+    private static void clearAfterFailure(File staging, Exception error) {
+        try {
+            Download.clearCache(staging);
+        } catch (IOException | RuntimeException cleanup) {
+            error.addSuppressed(cleanup);
+        }
+    }
+
+    private static synchronized void publish(File extracted, File published, BooleanSupplier canceled) throws IOException {
+        checkCanceled(canceled);
+        if (!published.isDirectory()) Path.move(extracted, published);
+    }
+
+    private static void checkCanceled(BooleanSupplier canceled) throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted() || canceled.getAsBoolean()) throw new InterruptedIOException();
+    }
+
+    private static List<File> findSubtitles(File dir) throws IOException {
         try (var paths = Files.walk(dir.toPath())) {
-            return paths.map(java.nio.file.Path::toFile).filter(File::isFile).filter(SubtitleArchive::isSubtitle).toList();
-        } catch (Exception e) {
-            return Collections.emptyList();
+            return paths.map(java.nio.file.Path::toFile).filter(File::isFile).filter(file -> SubtitleFile.isSubtitle(file.getName())).toList();
         }
     }
 
@@ -56,9 +87,7 @@ public final class SubtitleArchive {
     }
 
     private static File getFile(String name, String url) {
-        boolean archive = isZip(name, url);
-        String extension = archive ? ZIP : getSubtitleExtension(name, url);
-        return Path.cache(CACHE_DIR + getKey(url) + extension);
+        return Path.cache(CACHE_DIR + getKey(url) + getFileExtension(name, url));
     }
 
     private static String getSubtitleExtension(String name, String url) {

@@ -25,7 +25,38 @@ function networkNames(...methods: string[]) {
 
 const entries: Entry[] = [
   {
-    title: "爬蟲載入方式",
+    title: "複製配置範例",
+    description: "點播與直播的配置起點",
+    href: "/config#examples",
+    names: ["完整配置範例"],
+  },
+  {
+    title: "播放指令",
+    description: "Exo 與 mpv 的播放按鈕、指令和使用限制",
+    href: "/commands",
+    names: ["Exo", "mpv"],
+    keywords: "播放指令 按鈕 Lua 腳本 mp.commandv 新增",
+  },
+  {
+    title: "自訂翻譯服務",
+    description: "設定字幕與音軌的自訂服務網址，並在 App 驗證連線",
+    href: "/translation",
+    names: ["自訂服務", "自訂翻譯", "service.translation.subtitle.custom", "service.translation.audio.custom"],
+    keywords: "字幕翻譯 音軌翻譯 播放配置 custom.endpoint custom.key targetLanguage priority",
+  },
+  {
+    title: "彈幕搜尋接口",
+    description: "網址設定、GET 查詢參數、POST 表單、JSON 回應與彈幕檔範例",
+    href: "/danmaku",
+    names: ["danmaku", "彈幕接口", "搜尋接口", "彈幕搜尋 API"],
+    keywords: "點播 彈幕載入 自動搜尋 {name} {episode} name episode application/x-www-form-urlencoded Bilibili XML",
+  },
+];
+
+const entries: Entry[] = [
+  ...quickLinks,
+  {
+    title: "載入爬蟲",
     description: "Java JAR、Python、QuickJS 的 api 寫法",
     href: "/spider#start",
     names: ["catvod-api.jar", ":apiJar", "compileOnly", "catvod", "Spider"],
@@ -86,10 +117,10 @@ const entries: Entry[] = [
     href: "/spider#node",
   },
   {
-    title: "安裝爬蟲執行模組",
-    description: "Python、QuickJS-NG、Node.js 獨立 runtime APK 的安裝、更新與測試",
+    title: "安裝執行模組",
+    description: "Python、QuickJS-NG、Node.js 獨立 runtime APK 的安裝、更新與檢測",
     href: "/spider#modules",
-    names: ["runtime APK", "QuickJS-NG", "模組安裝"],
+    names: ["安裝爬蟲執行模組", "runtime APK", "QuickJS-NG", "模組安裝"],
     keywords: "模組 缺少 不相容 ABI 重新啟動 Thunder mpv BD-J",
   },
   {
@@ -121,9 +152,39 @@ const entries: Entry[] = [
     keywords: "vod_actor 演員 id name type_flag filter",
   },
   {
-    title: "完整配置範例",
-    description: "點播與直播的配置起點",
-    href: "/config#examples",
+    title: "文字翻譯 API",
+    description: "批次文字翻譯的請求、段落 ID 與回應範例",
+    href: "/translation#translate",
+    names: ["/v1/translate", "POST /v1/translate"],
+    keywords: "字幕翻譯 文字翻譯 segments context target_language source_language",
+  },
+  {
+    title: "音訊片段辨識 API",
+    description: "上傳點播音軌片段、回傳原文與毫秒時間軸",
+    href: "/translation#transcribe",
+    names: ["/v1/transcribe", "POST /v1/transcribe"],
+    keywords: "音軌翻譯 語音辨識 WAV AAC multipart start_ms end_ms",
+  },
+  {
+    title: "播放時翻譯音軌 API",
+    description: "直播與點播的 WebSocket 訊息、PCM 和字幕定稿",
+    href: "/translation#realtime",
+    names: ["/v1/audio/translate/realtime"],
+    keywords: "音軌翻譯 點播 直播 WebSocket WSS PCM caption ready finish",
+  },
+  {
+    title: "翻譯服務授權與錯誤",
+    description: "Token 與 HTTP、WebSocket 的錯誤代碼",
+    href: "/translation#errors",
+    names: ["Retry-After", "retry_after_seconds", "unsupported_language"],
+    keywords: "自訂翻譯 Authorization Bearer rate_limited 401 403 404 422 429",
+  },
+  {
+    title: "搭配電腦上的 Qwen",
+    description: "用 Ollama 翻譯字幕，以及用自訂服務辨識並翻譯音軌",
+    href: "/translation#qwen",
+    names: ["Qwen", "Qwen 2.5", "qwen2.5", "/v1/chat/completions", "service.translation.subtitle.openai"],
+    keywords: "本機模型 區網 字幕翻譯 音軌翻譯 Ollama Whisper OpenAI 相容 API",
   },
   {
     title: "方法與呼叫時機",
@@ -161,13 +222,20 @@ const entries: Entry[] = [
     keywords: "Java Python QuickJS JAR Node.js JSON url mode view browser keys cookie 登入 全螢幕 返回",
   },
   {
-    title: "Result 回傳欄位",
+    title: "Result 回傳格式",
     description: "探索與播放資料、標頭、字幕、起點及解析參數",
     href: "/spider#result",
-    names: resultFields.map((field) => field.name),
+    names: ["Result 回傳欄位", ...resultFields.map((field) => field.name)],
     keywords: resultFields
       .map((field) => `${field.name} ${field.type} ${field.description}`)
       .join(" "),
+  },
+  {
+    title: "指定播放",
+    description: "vod_play_id 的 ID、集名與集數匹配",
+    href: "/spider#episode-selection",
+    names: ["vod_play_id", "playId"],
+    keywords: "官方歷史 官方觀看歷史 觀看紀錄 看到第4集 第4集 第04集 EP04 續播 進度 folder",
   },
   ...objectGroups.map((group) => ({
     title: `${group.name} 資料物件`,
@@ -180,7 +248,7 @@ const entries: Entry[] = [
     keywords: group.fields.flat().join(" "),
   })),
   ...configFieldGroups.map((group) => ({
-    title: `${group.label} 配置欄位`,
+    title: group.label,
     description:
       group.fields
         .slice(0, 4)
@@ -188,7 +256,7 @@ const entries: Entry[] = [
         .join("、") + " 等欄位",
     href: group.href,
     names: group.fields.map((field) => field.name),
-    keywords: group.fields
+    keywords: "配置欄位 " + group.fields
       .map(
         (field) =>
           `${field.name} ${field.type} ${field.description} ${field.default ?? ""}`,
@@ -213,10 +281,10 @@ const entries: Entry[] = [
     keywords: "字串鍵值 null None 空參數 local 本機 區域網路 do siteKey 狀態碼 Content-Type 內容 標頭",
   },
   {
-    title: "本地 HTTP API",
+    title: "本地 API",
     description: "9978–9998、區域網路連線、表單與回應格式",
-    href: "/local#connection",
-    names: ["LOCAL.md"],
+    href: "/local",
+    names: ["LOCAL.md", "本地 HTTP API"],
     keywords: "LOCAL.md localhost NanoHTTPD",
   },
   {
@@ -237,16 +305,16 @@ const entries: Entry[] = [
       localActions.map(([name]) => `do=${name}`).join(" "),
   },
   {
-    title: "裝置同步 do=sync",
+    title: "裝置同步",
     description: "history、keep、Config 物件、targets、mode 與 force",
     href: "/local#sync",
     names: ["do=sync", "targets", "configs"],
   },
   {
     title: "網頁播放遙控 /remote",
-    description: "影片封面、拖曳跳轉、倍速、切換項目與單集循環",
+    description: "影片封面、拖曳跳轉、倍速、切換項目與循環播放",
     href: "/local#remote",
-    names: ["/remote", "/remote/artwork", "artwork", "repeat_on", "repeat_off", "repeatOne", "seek", "canSeek", "canSetSpeed", "speed", "?tab=play"],
+    names: ["/remote", "/remote/artwork", "artwork", "repeat_on", "repeat_off", "repeatOne", "單集循環", "seek", "canSeek", "canSetSpeed", "speed", "?tab=play"],
     keywords: localRemoteControls.flat().join(" ") + " " + localRemoteFields
       .map(({ name, description }) => `${name} ${description}`)
       .join(" "),
@@ -266,10 +334,17 @@ const entries: Entry[] = [
     keywords: "up down left right ok back menu 前景 焦點 遙控器 action press repeat cancel id",
   },
   {
+    title: "本地彈幕 API",
+    description: "發送單條純文字或帶樣式彈幕，套用彈幕檔或網址",
+    href: "/local#danmaku",
+    names: ["do=danmaku", "/remote/danmaku", "發送彈幕", "彈幕格式"],
+    keywords: "即時彈幕 text GET POST path mediaKey RGB 發送即時彈幕 套用彈幕來源 Bilibili XML TXT",
+  },
+  {
     title: "字幕上傳與彈幕套用",
     description: "用目前 mediaKey 套用裝置字幕檔、彈幕檔或彈幕網址",
     href: "/local#remote-media",
-    names: ["/remote/subtitle", "/remote/danmaku", "mediaKey"],
+    names: ["/remote/subtitle", "mediaKey"],
     keywords: "SRT SSA ASS XML 字幕上傳 409 換片 key path",
   },
   {
@@ -374,14 +449,15 @@ const entries: Entry[] = [
   })),
   ...features.map(([title, meta, copy, id]) => ({
     title,
-    description: meta,
-    href: id ? `/features#${id}` : "/features",
-    keywords: copy,
+    description: copy,
+    href: `/features#${id}`,
+    keywords: meta,
   })),
 ];
 
 const index = entries.map((entry) => ({
   entry,
+  title: entry.title.toLowerCase(),
   text: [entry.title, entry.description, entry.keywords ?? "", ...(entry.names ?? [])]
     .join(" ")
     .toLowerCase(),
@@ -390,12 +466,21 @@ const index = entries.map((entry) => ({
 
 export function searchDocumentation(query: string) {
   const value = query.trim().toLowerCase();
-  if (!value) return entries.slice(0, 4);
+  if (!value) return [...quickLinks];
+  const terms = value.split(/\s+/);
   return index
-    .filter(({ text }) => text.includes(value))
+    .filter(({ text }) => terms.every((term) => text.includes(term)))
+    .map(({ entry, title, names }) => ({
+      entry,
+      exactTitle: title === value,
+      exactName: names.includes(value),
+      titleMatches: terms.filter((term) => title.includes(term)).length,
+    }))
     .sort(
       (a, b) =>
-        Number(b.names.includes(value)) - Number(a.names.includes(value)),
+        Number(b.exactTitle) - Number(a.exactTitle) ||
+        Number(b.exactName) - Number(a.exactName) ||
+        b.titleMatches - a.titleMatches,
     )
     .slice(0, 6)
     .map(({ entry }) => entry);

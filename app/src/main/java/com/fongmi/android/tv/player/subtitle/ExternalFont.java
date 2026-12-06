@@ -2,10 +2,13 @@ package com.fongmi.android.tv.player.subtitle;
 
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.LruCache;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.text.SubtitleFontFile;
+import androidx.media3.common.util.AndroidFontConfig;
 import androidx.media3.exoplayer.libass.LibassFontFile;
 
 import com.fongmi.android.tv.utils.FileUtil;
@@ -42,6 +45,15 @@ public final class ExternalFont {
     private static final Object IMPORT_LOCK = new Object();
     private static final Map<String, CachedItem> ITEM_CACHE = new HashMap<>();
     private static final LruCache<String, Typeface> TYPEFACE_CACHE = new LruCache<>(TYPEFACE_CACHE_SIZE);
+
+    @Nullable
+    public static File prepareAndroidFontConfig() {
+        try {
+            return AndroidFontConfig.writeForNative(Path.mpv("fonts.conf"), Path.mpvCache(), getDirectories(null));
+        } catch (IOException | SecurityException e) {
+            return null;
+        }
+    }
 
     public static File getDirectory() {
         return Path.font();
@@ -160,8 +172,8 @@ public final class ExternalFont {
 
     private static PreparedFont prepareFont(Uri uri, File temporary) throws IOException {
         byte[] sha256 = copyWithSha256(uri, temporary);
-        Typeface typeface = createTypefaceOrThrow(temporary);
-        return new PreparedFont(sha256, typeface, requireFamilyName(temporary));
+        if (createTypeface(temporary, 0) == null) throw new IOException("Unsupported font file");
+        return new PreparedFont(sha256, requireFamilyName(temporary));
     }
 
     private static byte[] copyWithSha256(Uri uri, File target) throws IOException {
@@ -208,13 +220,6 @@ public final class ExternalFont {
         return familyName;
     }
 
-    private static void cacheItem(File file, Item item, Typeface typeface) {
-        synchronized (CACHE_LOCK) {
-            ITEM_CACHE.put(file.getAbsolutePath(), new CachedItem(item, file.length(), file.lastModified()));
-            TYPEFACE_CACHE.put(item.cacheKey(), typeface);
-        }
-    }
-
     @Nullable
     private static Item getItem(File file) {
         return getItem(file, false);
@@ -249,7 +254,8 @@ public final class ExternalFont {
     }
 
     private static void removeTypeface(@Nullable CachedItem cached) {
-        if (cached != null && cached.item() != null) TYPEFACE_CACHE.remove(cached.item().cacheKey());
+        if (cached == null) return;
+        for (Item item : cached.items()) TYPEFACE_CACHE.remove(item.cacheKey());
     }
 
     private static Item createItem(File file, String familyName, boolean additional) {
@@ -350,6 +356,7 @@ public final class ExternalFont {
         String name = displayName.toLowerCase(Locale.US);
         if (name.endsWith(".otf")) return ".otf";
         if (name.endsWith(".ttc")) return ".ttc";
+        if (name.endsWith(".otc")) return ".otc";
         return ".ttf";
     }
 
@@ -361,30 +368,16 @@ public final class ExternalFont {
     }
 
     private static boolean isSupportedFile(File file) {
-        if (file == null || !file.isFile() || file.length() <= 0 || file.length() > MAX_FILE_BYTES) return false;
+        if (file == null || !file.isFile() || !file.canRead() || file.length() <= 0 || file.length() > MAX_FILE_BYTES) return false;
         String name = file.getName().toLowerCase(Locale.US);
-        return name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc");
-    }
-
-    private static Typeface createTypefaceOrThrow(File file) throws IOException {
-        Typeface typeface = createTypeface(file);
-        if (typeface == null) throw new IOException("Unsupported font file");
-        return typeface;
+        return name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc") || name.endsWith(".otc");
     }
 
     @Nullable
-    private static String readFamilyName(File file) {
+    private static Typeface createTypeface(File file, int faceIndex) {
         try {
-            return LibassFontFile.getFamilyName(file);
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
-    }
-
-    @Nullable
-    private static Typeface createTypeface(File file) {
-        try {
-            return Typeface.createFromFile(file);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return new Typeface.Builder(file).setTtcIndex(faceIndex).build();
+            return faceIndex == 0 ? Typeface.createFromFile(file) : null;
         } catch (RuntimeException e) {
             return null;
         }
@@ -396,8 +389,36 @@ public final class ExternalFont {
             this(fileName, familyName, revision, null);
         }
 
-        public String displayName() {
-            return fileName;
+        public Item(String fileName, String familyName, long revision) {
+            this(fileName, familyName, revision, null);
+        }
+
+        public Item(String fileName, String familyName, long revision, @Nullable File source) {
+            this(fileName, familyName, revision, source, 0, fileName);
+        }
+
+        public String storageKey() {
+            return source == null ? fileName : MPV_FONT_PREFIX + source.getAbsolutePath();
+        }
+
+        public String subtitleStorageKey() {
+            return SUBTITLE_FILE_PREFIX + faceIndex + ':' + file().getAbsolutePath();
+        }
+
+        public File file() {
+            return source == null ? new File(getDirectory(), fileName) : source;
+        }
+
+        public File directory() {
+            return file().getParentFile();
+        }
+
+        public boolean sameFace(Item other) {
+            return faceIndex == other.faceIndex && file().equals(other.file());
+        }
+
+        public SubtitleFontFile subtitleFontFile() {
+            return new SubtitleFontFile(file(), faceIndex);
         }
 
         public String storageKey() {
@@ -416,13 +437,12 @@ public final class ExternalFont {
     public record Entry(Item item, @Nullable Typeface typeface) {
     }
 
-    private record PreparedFont(byte[] sha256, Typeface typeface, String familyName) {
+    private record PreparedFont(byte[] sha256, String familyName) {
     }
 
-    private record CachedItem(@Nullable Item item, long length, long modified) {
-
-        private boolean matches(long length, long modified) {
-            return this.length == length && this.modified == modified;
+    private record CachedItem(List<Item> items, long length, long modified, boolean additional) {
+        private boolean matches(long length, long modified, boolean additional) {
+            return this.length == length && this.modified == modified && this.additional == additional;
         }
     }
 }

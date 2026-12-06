@@ -11,7 +11,9 @@ import com.github.catvod.utils.Auth;
 
 import java.util.Map;
 
-public class ExoDiskPreload {
+import java.util.Map;
+
+final class ExoDiskPreload {
 
     private final PriorityTaskManager priorityTaskManager;
     private DiskPreloadManager manager;
@@ -19,8 +21,8 @@ public class ExoDiskPreload {
     private Auth.Context auth;
     private ExoPlayer player;
 
-    public ExoDiskPreload() {
-        this.priorityTaskManager = new PriorityTaskManager();
+    ExoDiskPreload(PriorityTaskManager priorityTaskManager) {
+        this.priorityTaskManager = priorityTaskManager;
     }
 
     public void start(ExoPlayer player, MediaItem mediaItem) {

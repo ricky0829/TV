@@ -45,7 +45,7 @@ export const playbackProperties = [
     name: "loop-file",
     modes: ["set", "cycle-values"],
     values: "inf 或 yes 開啟；no 關閉",
-    description: "單片無限循環，不支援指定次數或整份清單。",
+    description: "Exo 的循環範圍為目前影片，次數固定為無限。",
   },
   {
     name: "chapter",

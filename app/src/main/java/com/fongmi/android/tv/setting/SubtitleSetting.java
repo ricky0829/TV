@@ -3,7 +3,6 @@ package com.fongmi.android.tv.setting;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.text.TextUtils;
 import android.view.accessibility.CaptioningManager;
 
 import androidx.annotation.Nullable;
@@ -58,6 +57,7 @@ public class SubtitleSetting {
     private static final float DEFAULT_SCALE = 1.0f;
     private static final float DEFAULT_BITMAP_BRIGHTNESS = 1.0f;
     private static final float DEFAULT_POSITION = 0.0f;
+    private static final float DEFAULT_BOTTOM_PADDING = 0.04f;
     private static final float DEFAULT_TEXT_OPACITY = 1.0f;
     private static final float DEFAULT_EDGE_OPACITY = 1.0f;
     private static final float DEFAULT_BACKGROUND_OPACITY = 1.0f;
@@ -68,22 +68,8 @@ public class SubtitleSetting {
     private static final int DEFAULT_SECONDARY_MODE = SECONDARY_MODE_DEFAULT;
     private static final float DEFAULT_SECONDARY_POSITION = 10.0f;
 
-    public static String getSearchToken() {
-        return Prefers.getString("subtitle_search_token", "");
-    }
-
-    public static String getEffectiveToken() {
-        String userToken = getSearchToken();
-        return TextUtils.isEmpty(userToken) ? VodConfig.get().getConfig().getAssrt() : userToken;
-    }
-
-    public static void putSearchToken(String token) {
-        Prefers.put("subtitle_search_token", token);
-    }
-
     public static int getStyleMode() {
-        int legacy = Prefers.getBoolean("caption") ? STYLE_SYSTEM : STYLE_ORIGINAL;
-        return Math.clamp(Prefers.getInt("subtitle_style", legacy), STYLE_ORIGINAL, STYLE_CUSTOM);
+        return Math.clamp(Prefers.getInt("subtitle_style", STYLE_ORIGINAL), STYLE_ORIGINAL, STYLE_CUSTOM);
     }
 
     public static void putStyleMode(int style) {
@@ -99,9 +85,7 @@ public class SubtitleSetting {
     }
 
     public static float getScale() {
-        float textSize = Prefers.getFloat("subtitle_text_size");
-        float legacy = textSize == 0 ? DEFAULT_SCALE : textSize / SubtitleView.DEFAULT_TEXT_SIZE_FRACTION;
-        return Math.clamp(Prefers.getFloat("subtitle_scale", legacy), MIN_SCALE, MAX_SCALE);
+        return Math.clamp(Prefers.getFloat("subtitle_scale", DEFAULT_SCALE), MIN_SCALE, MAX_SCALE);
     }
 
     public static float getAppliedScale() {
@@ -131,9 +115,7 @@ public class SubtitleSetting {
     }
 
     public static float getPosition() {
-        float value = Prefers.getFloat("subtitle_position", DEFAULT_POSITION);
-        if (value != 0 && Math.abs(value) < 0.5f) value *= 100.0f;
-        return Math.clamp(value, MIN_POSITION, MAX_POSITION);
+        return Math.clamp(Prefers.getFloat("subtitle_position", DEFAULT_POSITION), MIN_POSITION, MAX_POSITION);
     }
 
     public static void putPosition(float value) {
@@ -236,6 +218,10 @@ public class SubtitleSetting {
         return Math.clamp(Prefers.getFloat("subtitle_secondary_position", DEFAULT_SECONDARY_POSITION), MIN_SECONDARY_POSITION, MAX_SECONDARY_POSITION);
     }
 
+    public static float getBottomPosition(boolean secondary) {
+        return (secondary ? 100.0f - getSecondaryPosition() : getPosition()) / 100.0f;
+    }
+
     public static void putSecondaryPosition(float value) {
         Prefers.put("subtitle_secondary_position", Math.clamp(value, MIN_SECONDARY_POSITION, MAX_SECONDARY_POSITION));
     }
@@ -249,15 +235,8 @@ public class SubtitleSetting {
         Prefers.put("subtitle_font", font == null ? "" : font.storageKey());
     }
 
-    @Nullable
-    public static String getFontFamily() {
-        ExternalFont.Item font = getFont();
-        return font == null ? null : font.familyName();
-    }
-
-    @Nullable
-    private static Typeface getTypeface() {
-        return ExternalFont.getTypeface(getFont());
+    public static boolean hasFontSelection() {
+        return !Prefers.getString("subtitle_font", "").isEmpty();
     }
 
     private static float getOpacity(String key, float defaultValue) {
@@ -289,7 +268,11 @@ public class SubtitleSetting {
     }
 
     public static CaptionStyleCompat getStyle() {
-        return withTypeface(getBaseStyle(), getTypeface());
+        return getStyle(getFont());
+    }
+
+    public static CaptionStyleCompat getStyle(@Nullable ExternalFont.Item font) {
+        return withTypeface(getBaseStyle(), ExternalFont.getTypeface(font));
     }
 
     private static CaptionStyleCompat getBaseStyle() {
@@ -322,7 +305,6 @@ public class SubtitleSetting {
 
     public static void applyStyle(@Nullable SubtitleView subtitleView) {
         if (subtitleView == null) return;
-        subtitleView.reset();
         subtitleView.setStyle(getStyle());
         subtitleView.setApplyEmbeddedStyles(!isStyleForced());
         subtitleView.setApplyEmbeddedFontSizes(true);

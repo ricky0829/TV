@@ -353,9 +353,9 @@ export default function SpiderPage() {
                 </p>
               </article>
               <article>
-                <strong>測試與重啟</strong>
+                <strong>檢測與重新啟動</strong>
                 <p>
-                  安裝後執行模組測試，確認能初始化。
+                  安裝後按「檢測」，確認模組能初始化。
                   若提示重新啟動，重開 App 後再載入爬蟲。
                 </p>
               </article>
@@ -389,7 +389,7 @@ export default function SpiderPage() {
             </p>
             <div className="callout">
               <b>先確認回傳，再確認播放</b>
-              模組測試與正確的 URL 不代表播放成功，仍需在 App 確認畫面、聲音、字幕與彈幕。
+              模組通過檢測且網址正確後，仍需在 App 確認畫面、聲音、字幕與彈幕。
             </div>
           </section>
           <section id="demo">

@@ -2,6 +2,7 @@ package com.fongmi.android.tv.service;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.media.session.MediaController;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
@@ -294,10 +295,17 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
+    public void onRebind(Intent intent) {
+        if (isBrowserBind(intent)) clients.bind();
+        super.onRebind(intent);
+    }
+
+    @Override
     public boolean onUnbind(Intent intent) {
         if (isBrowserBind(intent)) releaseBrowser();
         if (isLocalBind(intent)) tryShutdown();
-        return super.onUnbind(intent);
+        boolean rebind = super.onUnbind(intent);
+        return isBrowserBind(intent) || rebind;
     }
 
     @Override
@@ -742,6 +750,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public void onPrepare() {
         if (binding != null && getBrowsePlayback() == null) browsePlayback = null;
         playerCallbacks.forEach(PlayerCallback::onPrepare);
+    }
+
+    @Override
+    public void onSpeedChanged(float speed) {
+        if (isNavigationOwner()) navigation.owner().onSpeedChanged(speed);
     }
 
     @Override

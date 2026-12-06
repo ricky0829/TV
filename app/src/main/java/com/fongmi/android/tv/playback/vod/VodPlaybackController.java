@@ -323,7 +323,7 @@ public class VodPlaybackController {
         saveCurrentHistory();
         Flag selected = state.getFlag();
         for (Flag flag : state.getFlags()) flag.toggle(flag == selected, item);
-        historyPolicy.updateEpisode(state.getHistory(), state.getFlag(), item);
+        historyPolicy.updateEpisode(state.getHistory(), selected, item, explicit);
         host.renderEpisodeSelection(item);
         playEpisode(item);
     }
@@ -732,6 +732,13 @@ public class VodPlaybackController {
         if (state.getHistory() != null) state.getHistory().setScale(scale);
     }
 
+    public void setSpeed(float speed) {
+        History history = state.getHistory();
+        if (history == null || !host.getHistoryKey().equals(history.getKey()) || history.getSpeed() == speed) return;
+        history.setSpeed(speed);
+        historyPolicy.saveCurrent(history);
+    }
+
     public void setRevSort(boolean revSort) {
         if (state.getHistory() != null) state.getHistory().setRevSort(revSort);
     }
@@ -742,6 +749,10 @@ public class VodPlaybackController {
     }
 
     private void detailEmpty(boolean shouldFinish) {
+        if (!host.getVodPlayId().isEmpty()) {
+            showMissingEpisode(state.getHistory(), R.string.error_episode_not_found);
+            return;
+        }
         if (shouldFinish || host.isFromCollect()) {
             host.finishVod();
             return;
@@ -760,6 +771,7 @@ public class VodPlaybackController {
         VodPlayRequest activeRequest = state.getActiveRequest();
         History history = applyDetail(item);
         if (state.hasFlags()) restoreDetail(activeRequest, history);
+        else if (!host.getVodPlayId().isEmpty()) showMissingEpisode(history, R.string.error_episode_not_found);
         else fallbackPolicy.emptyFlag();
     }
 
@@ -769,7 +781,7 @@ public class VodPlaybackController {
         List<Flag> flags = item.getFlags();
         for (Flag flag : flags) restoreExpandedEpisodes(flag);
         state.setFlags(flags);
-        History history = historyPolicy.findOrCreate(host.getHistoryKey(), host.getVodMark(), item);
+        History history = findHistory(item);
         state.setHistory(history);
         restoreSavedEpisode(history);
         lastHistory = history;

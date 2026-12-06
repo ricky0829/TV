@@ -7,21 +7,27 @@ import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
-import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.util.TrackSelectionMatcher;
+import androidx.media3.common.util.TrackSelectionRestorer;
 
 import com.fongmi.android.tv.bean.Track;
+import com.fongmi.android.tv.setting.OutputSetting;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.StringJoiner;
 
 public class TrackUtil {
+
+    public static TrackSelectionParameters buildSelectionParameters(TrackSelectionParameters.Builder builder) {
+        if (OutputSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
+        builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages());
+        return builder.setForceHighestSupportedBitrate(true).build();
+    }
 
     public static String describeFormat(Format format) {
         StringJoiner joiner = new StringJoiner(",");
@@ -37,15 +43,6 @@ public class TrackUtil {
         if (format.channelCount != C.LENGTH_UNSET) joiner.add(String.valueOf(format.channelCount));
         if (format.bitrate != Format.NO_VALUE) joiner.add(String.valueOf(format.bitrate));
         return joiner.toString();
-    }
-
-    public static String getSubtitleMimeType(String path) {
-        if (TextUtils.isEmpty(path)) return "";
-        String lower = path.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".vtt")) return MimeTypes.TEXT_VTT;
-        if (lower.endsWith(".ssa") || lower.endsWith(".ass")) return MimeTypes.TEXT_SSA;
-        if (lower.endsWith(".ttml") || lower.endsWith(".xml") || lower.endsWith(".dfxp")) return MimeTypes.APPLICATION_TTML;
-        return MimeTypes.APPLICATION_SUBRIP;
     }
 
     public static int count(Tracks tracks, int type) {
@@ -202,11 +199,7 @@ public class TrackUtil {
         else overridesByType.putIfAbsent(override.getType(), override);
     }
 
-    private static TrackSelectionOverride createOverride(Track track, TrackInfo info) {
-        TrackGroup group = info.trackGroup.getMediaTrackGroup();
-        return track.isSelected() ? new TrackSelectionOverride(group, info.trackIndex) : new TrackSelectionOverride(group, List.of());
-    }
-
-    private record TrackInfo(Tracks.Group trackGroup, int trackIndex) {
+    public static TrackSelectionRestorer.Selection toTrackRestoration(Track track) {
+        return new TrackSelectionRestorer.Selection(track.getType(), track.isSecondary(), track.isSelected(), tracks -> track.isSecondary() ? findSelection(tracks, track) : findRestorationOverride(tracks, track));
     }
 }
