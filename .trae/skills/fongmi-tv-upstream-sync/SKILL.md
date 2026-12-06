@@ -8,7 +8,7 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
 把 `FongMi/TV` 的 `fongmi` 分支更新合并进本 fork，并重新产出可用 APK。
 
 - 仓库：`ricky0829/TV`，分支 `fongmi`
-- 本地：`d:\documents\trae\fongmi\TV-fongmi`
+- 本地：`g:\documents\project\dangbeios\fork-TV`
 - Release：`aar`（预编译 AAR）、`5.8.7-N`（每次构建的版本化 APK，N 递增）
 
 ## 自动化链路
@@ -30,9 +30,10 @@ description: 把 FongMi/TV 上游更新同步到 ricky0829/TV 的 fongmi 分支�
    - `app/src/leanback/res/layout/view_control_vod_action.xml`（`episodes` 按钮与焦点环绕）
    - `VideoActivity.onEpisodes`、`EpisodeDialog.java`、`dialog_episode.xml`
    - `values/strings.xml`、`values-zh-rCN/strings.xml`、`values-zh-rTW/strings.xml` 的 `detail_episode`
-3. 详情页多排选集
+3. 详情页自适应选集网格（每行至少 5 集，超长换行；标题去掉 `【…】`）
    - `app/src/leanback/res/layout/activity_video.xml`（`episode` 改为 `CustomRecyclerView`）
-   - `EpisodeAdapter.java`（`grid(spanCount)` 与网格布局）、`adapter_episode_grid.xml`、`VideoActivity.getEpisodeSpan()`
+   - `EpisodeAdapter.java`（`adaptive(spanCount, availableWidth)` / `getSpanSize()` / `computeSpans()`）、`SpaceItemDecoration.adaptive()`、`VideoActivity.setEpisodeRecyclerView()`；`grid(spanCount)` 仅留给 `EpisodeDialog`
+   - `Episode.java` 的 `getDisplayName()` 去掉中文方括号 `【…】`，选集网格与播放页副标题（`VodPlaybackMedia`）共用
 4. 搜索页左侧竖排站点
    - `app/src/leanback/res/layout/activity_collect.xml`（左侧 `VerticalGridView`，id `sites`）
    - `CollectActivity`、`CollectAdapter`、`CollectFragment`（左右方向键焦点切换）

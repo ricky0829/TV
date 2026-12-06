@@ -1,7 +1,33 @@
 # FongMi TV Fork 交接报告
 
-> 首次生成：2026-11-29 22:10（北京时间）；最近更新：2026-11-30（5.8.7-17，EAC3/DTS 与 seek 已解决）
+> 首次生成：2026-11-29 22:10（北京时间）；最近更新：2026-12-06（5.8.7-19，停止自动 Action）
 > 目的：把本 fork 的现状、改动、未解决问题与全部证据链交给下一个接手的人/AI，避免重复踩坑。
+
+---
+
+## 0. 当前状态（2026-12-06，5.8.7-19）
+
+> 用户确认：当前版本足够使用；**所有 GitHub Actions 已手动停用**，以后只在有重大更新时再动。
+
+| 项 | 状态 |
+|---|---|
+| 盒子版本 | `5.8.7-19`（versionCode 587），已覆盖安装，数据保留 |
+| CI | 最后一次成功构建 Run #43；4 个 workflow 均 `disabled_manually`（build-tv / pages / sign-runtime / sync-upstream） |
+| 基线 | `app/` 等仍是 5.8.7 精确树；5.9.2 自动合并已回退 |
+| 上游同步 | 已停止自动同步；只建议手动 cherry-pick App 层改动 |
+| 签名 | 持久签名未变；本机已恢复 `keystore.jks`，见 §1 |
+| 本地环境 | JDK 21 已装；Android SDK 尚未安装，本地构建未启用 |
+| 新增改动 | 选集网格自适应宽度/换行；选集标题去掉 `【…】`（含播放页副标题）；同步工作流 AAR 基线守卫 |
+
+**2026-12-06 改动明细**
+
+1. 回退了 12-06 自动合并进来的 5.9.2：预编译 AAR 缺 `SubtitleFontFile`、`MpvPlayer.VideoOutputOption` 等类，无法编译；`sync-upstream.yml` 增加“上游版本 != `tvBaseVersion` 就跳过”的守卫。
+2. 详情页选集网格：按标题实测宽度自适应（120dp ~ 网格宽度 1/5），每行至少 5 集，超长标题换行而非截断。
+3. `Episode.getDisplayName()` 去掉中文方括号 `【…】`，用于选集网格和播放页副标题；文件大小 `[1011.1MB]` 和文件名保留。
+4. 签名私钥已从 GitHub Secrets 加密导出并验证（证书 SHA-256 与盒子一致），本机路径 `%USERPROFILE%\.config\fongmi\keystore.jks`，口令在同目录 `keystore.properties`。
+5. GitHub 凭据已持久化到 `%USERPROFILE%\.config\git\github-credentials`，仓库本地 `credential.helper=store`，以后 push 不再需要重复授权。
+
+**上游 / AAR 结论**：FongMi 只开源 App 层；定制 media3（17 个 AAR）源码不公开，Release 只发 APK/module，不提供 AAR。公开镜像也是同一批逆向 AAR，没有 5.9.x。详见 `docs/upstream-closed-source-map.md`。因此不建议再追 5.9.x；如要补 ASS/双字幕等，按该文档 T1/T2 路线做，REA 可辅助分析 `.so`/dex，但不是 APK→AAR 生成器。
 
 ---
 
@@ -12,10 +38,10 @@
 | 上游 | https://github.com/FongMi/TV （分支 `fongmi`） |
 | Fork | https://github.com/ricky0829/TV （分支 `fongmi`，默认分支） |
 | 本地克隆 | `G:/documents/project/dangbeios/fork-TV` |
-| 当前 HEAD | `15836f0`（2026-11-30） |
+| 当前 HEAD | `fe4e8641a`（2026-12-06；以 `origin/fongmi` 为准） |
 | 包名 | `com.fongmi.android.tv` |
-| 当前版本 | `versionName=5.8.7-17`，`versionCode=587` |
-| 签名 | `CN=FongMi TV Build`，证书 SHA-256 `584146977b297814951324e07be663f8178a4e75845d75b2478bf1d7793a45b3`（持久签名，存于仓库 Secrets） |
+| 当前版本 | `versionName=5.8.7-19`，`versionCode=587` |
+| 签名 | `CN=FongMi TV Build`，证书 SHA-256 `584146977b297814951324e07be663f8178a4e75845d75b2478bf1d7793a45b3`（持久签名；CI 用仓库 Secrets，本机备份 `%USERPROFILE%\.config\fongmi\keystore.jks` + `keystore.properties`） |
 | 测试设备 | 当贝 H3（`DBBOXH3`，Android 11），adb `192.168.1.12:5555`，应用 uid `10096` |
 | 设备脚本 | `G:/documents/project/dangbeios/tools/adb.sh`（自动 connect）、`rootx.sh`（root shell） |
 
@@ -27,7 +53,7 @@ CI/文档、搜索页修复、seek 修复是在这个基线上重新叠加的。
 
 ## 2. 构建与发布流水线
 
-仓库有 4 个 workflow，全部 `active`：
+仓库有 4 个 workflow；**2026-12-06 起全部为 `disabled_manually`**（自动同步/构建已停止，需要时在 Actions 页面手动 Enable）：
 
 | Workflow | 触发 | 作用 |
 |---|---|---|
@@ -65,7 +91,7 @@ CI/文档、搜索页修复、seek 修复是在这个基线上重新叠加的。
 |---|---|---|
 | 1 | 播放页标题下恢复分辨率显示 | `app/src/leanback/.../VideoActivity.java` |
 | 2 | 控制栏「选集」按钮 + 播放中选集弹窗 | `view_control_vod_action.xml`、`VideoActivity`、`EpisodeDialog` |
-| 3 | 详情页多排选集（列宽 170dp，5 列） | `VideoActivity.getEpisodeSpan()`、`adapter_episode_grid.xml` |
+| 3 | 详情页选集自适应网格（每行至少 5 集，超长换行不截断；标题去掉 `【…】`） | `VideoActivity.setEpisodeRecyclerView()`、`EpisodeAdapter.adaptive()`/`getDisplayName()`、`SpaceItemDecoration.adaptive()` |
 | 4 | 搜索结果页站点左侧竖排（左键可回站点列） | `activity_collect.xml`、`CollectFragment`、`CollectActivity` |
 | 5 | MPV 运动补偿兼容层（反射） | `MpvMotionSupport`、`MpvUtil`、`MpvMotionSettingPanel`、proguard |
 | 6 | 片尾自动跳集（AAR `EndTrimMediaSource` 是空壳，改由 Java 兜底） | `ExoPlayerEngine.isEndingManaged()` |
@@ -93,13 +119,13 @@ README 首页只列了 1–5（用户要求只写面向用户的功能），6–
 
 | 项 | 值 |
 |---|---|
-| 设备版本 | `5.8.7-17`，`versionCode=587`，uid `10096` |
+| 设备版本 | `5.8.7-19`，`versionCode=587`，uid `10096`（覆盖安装，数据保留） |
 | 安装方式 | 网络 adb（`adb connect 192.168.1.12:5555`）+ `adb install -r`，未卸载、未恢复数据 |
 | 数据 | 网盘 cookies 哈希未变（夸克 `26b7f752…`、UC `39c77214…`、阿里 `6bd19142…`）；主配置 82 键、配置中心 31 键 |
-| 运行 | 首页正常，无 FATAL；DTS-HD MA 5.1 MKV 有声；连续快进快退正常 |
+| 运行 | 首页正常，无 FATAL；DTS-HD MA 5.1 MKV 有声；连续快进快退正常；选集标题显示 `[1011.1MB]李春天的春天01.mp4`，每行 5 集、方向键/滚动正常；播放页副标题已去掉 `【…】` |
 | MPV 模块 | **已从盒子卸载**（一播放就崩，见 §5.2）；重签 APK 存档备用 |
 
-APK 归档：`G:/documents/project/dangbeios/report/apk/fongmi-5.8.7-15-arm64.apk`（`-14` 也保留）；`5.8.7-17` 从 Release 直接下载安装（`leanback-arm64_v8a.apk`）。
+APK 归档：`G:/documents/project/dangbeios/report/apk/fongmi-5.8.7-18-arm64.apk`、`fongmi-5.8.7-19-arm64.apk`（`-14`/`-15` 也保留）；`5.8.7-19` 由 Run #43 发布，盒子已安装。
 模块归档：`G:/documents/project/dangbeios/report/apk/runtime-mpv-1.1.3-resigned-arm64.apk`
 
 ---
@@ -256,7 +282,8 @@ bash tools/rootx.sh "cd /data/data/com.fongmi.android.tv && sha256sum files/quar
 
 1. 音频问题已按方向 A 解决（§5.1）：新增的 6 个 ffmpeg 类与 ProGuard keep 不要回退。
 2. seek 已解决（§5.3）：再遇到不可 seek 的片源，先看 `event=cuesReload` 是否重复出现，再按容器类型兜底。
-3. 等 5.9.0 配套 AAR（或自行编译 media3）后再恢复上游同步；在此之前保持 5.8.7 基线。
+3. **不要恢复自动同步**：2026-12-06 已停用全部 workflow；用户确认 `5.8.7-19` 足够使用，非重大更新不跟进。
+4. 确需新版时：先手动 cherry-pick 上游 App 层改动（按 §3 清单逐项保留自定义行为），再手动 Enable 并触发 `build-tv.yml`；5.9.x 必须先解决 AAR 缺口（见 `docs/upstream-closed-source-map.md`）。
 
 ---
 
