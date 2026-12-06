@@ -76,7 +76,7 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         int used = 0;
         for (int i = 0; i < size; i++) {
             Episode item = mItems.get(i);
-            String text = item.getDesc().concat(item.getName());
+            String text = item.getDesc().concat(item.getDisplayName());
             int width = (int) Math.ceil(mTextPaint.measureText(text)) + ResUtil.dp2px(CELL_PADDING_DP) + adaptiveSpacing;
             width = Math.clamp(width, adaptiveMinWidth, adaptiveMaxWidth);
             int span = Math.min(maxSpan, Math.max(1, (int) ((long) width * adaptiveSpanCount / adaptiveWidth)));
@@ -176,7 +176,7 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
             holder.text.setNextFocusDownId(spanCount > 0 && position + spanCount < mItems.size() ? View.NO_ID : nextFocusDown);
         }
         holder.text.setSelected(item.isSelected());
-        holder.text.setText(item.getDesc().concat(item.getName()));
+        holder.text.setText(item.getDesc().concat(item.getDisplayName()));
         holder.text.setOnClickListener(v -> mListener.onItemClick(item));
         holder.text.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) mListener.onItemFocus(item, v);

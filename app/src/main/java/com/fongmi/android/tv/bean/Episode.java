@@ -12,8 +12,11 @@ import com.github.catvod.utils.Trans;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 public class Episode implements Parcelable, Diffable<Episode> {
+
+    private static final Pattern BRACKET = Pattern.compile("【[^】]*】");
 
     @SerializedName("name")
     private String name;
@@ -54,6 +57,12 @@ public class Episode implements Parcelable, Diffable<Episode> {
 
     public String getName() {
         return TextUtils.isEmpty(name) ? "" : name;
+    }
+
+    public String getDisplayName() {
+        String raw = getName();
+        String name = BRACKET.matcher(raw).replaceAll("").trim();
+        return name.isEmpty() ? raw : name;
     }
 
     public void setName(String name) {
