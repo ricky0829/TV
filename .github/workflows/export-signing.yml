@@ -1,0 +1,57 @@
+name: Export signing (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bundle and encrypt
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > out/keystore.jks
+          printf '%s' "$SIGNING_STORE_PASSWORD" > out/password.txt
+          tar -czf out/signing.tar.gz -C out keystore.jks password.txt
+          cat > /tmp/public.crt <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIID8jCCAlqgAwIBAgIUXfBadDE70aGBgEQEgvG8Zlp1Bx4wDQYJKoZIhvcNAQEL
+          BQAwGTEXMBUGA1UEAwwOc2lnbmluZy1leHBvcnQwHhcNMjYxMjA2MTQwMTQwWhcN
+          MjYxMjA4MTQwMTQwWjAZMRcwFQYDVQQDDA5zaWduaW5nLWV4cG9ydDCCAaIwDQYJ
+          KoZIhvcNAQEBBQADggGPADCCAYoCggGBAK69akDS+m3yWzMFNSQ0T8EAxNiI0144
+          Pq6pTuRhABuBKs8T0mEzwFpe5j+5pHMll3duZpC5No3otk1Gonb8tWyIhki/X89L
+          HgircwRsUiiE9aAfl/0OlWiUHFXoRhzNFchlrjDzGrpH52w5WCovmf1NSky44S6n
+          V2mKlS/EDYSVrB+LsqIj9/YnOlZvOHR7BB7SVyfXZqPaLXJtM8ZPiw0iy21lrCpM
+          H7O20/VUWYsF8X3lXiFC6zzpDy1gx6t68F4qcYCcKclwqYBuFnqyXJGtgEkyKHB+
+          hVD3CtmC0xCT2+hzWasAeSuRH9VhjaYWHfurY6156OfGis2gg7NykOhkII6+vg8B
+          sopBDScyJa4f0t9AtgBt62tjrEXVulN/taRaLwxuk/jkqXfQObMv05Hj16c0Lu0g
+          uFMqrRlnFLOcyZLvg2K08GdgD+il0Tc3zc40AoXNAUzxNkpQdCCcq+ODwT15ko8k
+          Sk5TeDxfNtF1DkwgotE/9JdfuR0Cf9uXWwIDAQABozIwMDAdBgNVHQ4EFgQUhKp6
+          QLtP4PnKTp7086TFE3+HYgcwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsF
+          AAOCAYEAGs0BzUu/zcq8oegYor++K+ZnrVA56cDqCzT3u5Uvl84QGguTyRNStzle
+          aNWfiWogz1UdO/d1uzwAVEqo7/8Aya/39JWsYFJctvvrKtum1EKDa9TvNA3xxDKM
+          bqPJ3tU7YDV+OSOV/p4Ydhwt/nWqpvDLNx6hcfCB3WcBiPHpEfphGyUHd+Vr/l96
+          JSDM5H3Et4fgpc478heNp9SfNUWRjLqtDWXDPT6ZdPJu3k3NcKDgDmd264Lof5VI
+          50rZnyg65Be35f+Uyue56k7Eyr5JKVEOdp0KI7tqqTVD/wgQqIlMdmf+vxKFqO6e
+          Jx+crz9oJZTGAJ/VmK11i/E6Y1dZhidD5NLLsK6iMiVzlpG7h92IWXkBuGBytZCS
+          cf9cUXG+0eAexr6mmrMQB0/Jbw2au/bMQxrJdlJRdJFiYaCvoTUeKtsF0huR2Gw7
+          /Hx7jhdlkhoTCzE5nLlttlQ/cNij0kqKljDjrHwjeTeBJtiKWbQQakXMPpnCkNQZ
+          m8qE+GFf
+          -----END CERTIFICATE-----
+          CERT
+          openssl smime -encrypt -aes256 -binary -in out/signing.tar.gz -out out/signing.tar.gz.enc -outform PEM /tmp/public.crt
+          rm -f out/keystore.jks out/password.txt out/signing.tar.gz
+          ls -l out
+      - name: Upload encrypted bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-bundle
+          path: out/signing.tar.gz.enc
+          retention-days: 1
