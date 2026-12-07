@@ -1,33 +1,36 @@
 # FongMi TV Fork 交接报告
 
-> 首次生成：2026-11-29 22:10（北京时间）；最近更新：2026-12-06（5.8.7-19，停止自动 Action）
+> 首次生成：2026-11-29 22:10（北京时间）；最近更新：2026-12-07（改为手动 REA 同步 + 本地编译）
 > 目的：把本 fork 的现状、改动、未解决问题与全部证据链交给下一个接手的人/AI，避免重复踩坑。
 
 ---
 
-## 0. 当前状态（2026-12-06，5.8.7-19）
+## 0. 当前状态（2026-12-07）
 
-> 用户确认：当前版本足够使用；**所有 GitHub Actions 已手动停用**，以后只在有重大更新时再动。
+> 新前提（用户确认）：**不再自动同步上游，也不再依赖 GitHub Actions 构建**；改为手动、定期用 REA 逆向官方 APK/AAR，再本地编译 APK。
 
 | 项 | 状态 |
 |---|---|
 | 盒子版本 | `5.8.7-19`（versionCode 587），已覆盖安装，数据保留 |
-| CI | 最后一次成功构建 Run #43；4 个 workflow 均 `disabled_manually`（build-tv / pages / sign-runtime / sync-upstream） |
+| 当前发布 | `6.0.0`（versionCode 600），架构升级版；APK 由本机构建 |
+| CI | `sync-upstream` / `build-tv` / `sign-runtime` 三个 fork 专用 workflow 已删除；仅保留上游 `pages.yml` 与 `FUNDING.yml` |
 | 基线 | `app/` 等仍是 5.8.7 精确树；5.9.2 自动合并已回退 |
-| 上游同步 | 已停止自动同步；只建议手动 cherry-pick App 层改动 |
-| 签名 | 持久签名未变；本机已恢复 `keystore.jks`，见 §1 |
-| 本地环境 | JDK 21 已装；Android SDK 尚未安装，本地构建未启用 |
-| 新增改动 | 选集网格自适应宽度/换行；选集标题去掉 `【…】`（含播放页副标题）；同步工作流 AAR 基线守卫 |
+| 上游同步 | 已停止自动同步；改为手动定期 REA + 按 `.trae/skills/fongmi-tv-upstream-sync/SKILL.md` 合并 |
+| 签名 | 持久签名未变；本机 `%USERPROFILE%\.config\fongmi\keystore.jks` |
+| 本地环境 | **已配置完成**：JDK 21 + Android SDK 37.2/build-tools 37.0.0/NDK 28.2 + Gradle 9.7.1 + 17 个 media3 AAR；`assembleLeanbackRelease` 可本地执行 |
+| REA | **已配置完成**：`rea-agents 7.0.0` + Ghidra 12.2 + jadx-headless MCP jar + jadx/apktool；见 §2.3 |
+| 新增改动 | 选集网格自适应宽度/换行；选集标题去掉 `【…】`；移除 hook/tvbus 预编译 AAR，改为源码模块 |
 
-**2026-12-06 改动明细**
+**2026-12-07 改动明细**
 
-1. 回退了 12-06 自动合并进来的 5.9.2：预编译 AAR 缺 `SubtitleFontFile`、`MpvPlayer.VideoOutputOption` 等类，无法编译；`sync-upstream.yml` 增加“上游版本 != `tvBaseVersion` 就跳过”的守卫。
-2. 详情页选集网格：按标题实测宽度自适应（120dp ~ 网格宽度 1/5），每行至少 5 集，超长标题换行而非截断。
-3. `Episode.getDisplayName()` 去掉中文方括号 `【…】`，用于选集网格和播放页副标题；文件大小 `[1011.1MB]` 和文件名保留。
-4. 签名私钥已从 GitHub Secrets 加密导出并验证（证书 SHA-256 与盒子一致），本机路径 `%USERPROFILE%\.config\fongmi\keystore.jks`，口令在同目录 `keystore.properties`。
-5. GitHub 凭据已持久化到 `%USERPROFILE%\.config\git\github-credentials`，仓库本地 `credential.helper=store`，以后 push 不再需要重复授权。
+1. 删除 `.github/workflows/sync-upstream.yml`、`build-tv.yml`、`sign-runtime.yml`；不再自动同步、自动发版、自动重签运行模块。
+2. 本机安装并验证编译链：JDK 21、Android SDK（platform-tools、build-tools 37.0.0、platforms 37.2、NDK 28.2）、Gradle 9.7.1；`local.properties` 写入 SDK 路径与持久签名。
+3. `app/libs/hook-release.aar`、`tvbus-release.aar` 删除，`settings.gradle` 改为 `:hook` / `:tvbus` 源码模块，`app/build.gradle` 改为 project 依赖。
+4. 配置并验证 REA：`%APPDATA%\Trae CN\User\mcp.json` 指向 `rea-agents 7.0.0`、Ghidra 12.2、`jadx-headless-mcp-0.8.0-all.jar`；可用 `rea analyze` / `decompile` / `decode-android-resources` 分析官方 APK。
+5. 审计预编译 AAR：`lib-decoder-ffmpeg-release.aar` 与 `quickjs/libs/runtime-release.aar` 是 native-only（`classes.jar` 为空），但都承载真实 `.so`，不能删；其余 17 个 media3 AAR 都有类。`lib-exoplayer` 里的 libass/EndTrim 空壳类来自上游逆向 AAR，需按 T1 补 Java 实现，不能直接删。
+6. 版本规则改为独立 `X.Y.Z`，本次架构升级发布 `6.0.0`（`versionCode=600`），README 同步重写。
 
-**上游 / AAR 结论**：FongMi 只开源 App 层；定制 media3（17 个 AAR）源码不公开，Release 只发 APK/module，不提供 AAR。公开镜像也是同一批逆向 AAR，没有 5.9.x。详见 `docs/upstream-closed-source-map.md`。因此不建议再追 5.9.x；如要补 ASS/双字幕等，按该文档 T1/T2 路线做，REA 可辅助分析 `.so`/dex，但不是 APK→AAR 生成器。
+**上游 / AAR 结论**：FongMi 只开源 App 层；定制 media3（17 个 AAR）源码不公开，Release 只发 APK/module，不提供 AAR。公开镜像也是同一批逆向 AAR，没有 5.9.x。详见 `docs/upstream-closed-source-map.md`。因此以 5.8.7 为内核基线独立维护（当前 6.0.0），不再追 5.9.x；如要补 ASS/双字幕等，按该文档 T1/T2 路线做，REA 可辅助分析 `.so`/dex，但不是 APK→AAR 生成器。
 
 ---
 
@@ -38,10 +41,10 @@
 | 上游 | https://github.com/FongMi/TV （分支 `fongmi`） |
 | Fork | https://github.com/ricky0829/TV （分支 `fongmi`，默认分支） |
 | 本地克隆 | `G:/documents/project/dangbeios/fork-TV` |
-| 当前 HEAD | `fe4e8641a`（2026-12-06；以 `origin/fongmi` 为准） |
+| 当前 HEAD | `60b11d9e2`（2026-12-06；本次改动尚未提交） |
 | 包名 | `com.fongmi.android.tv` |
-| 当前版本 | `versionName=5.8.7-19`，`versionCode=587` |
-| 签名 | `CN=FongMi TV Build`，证书 SHA-256 `584146977b297814951324e07be663f8178a4e75845d75b2478bf1d7793a45b3`（持久签名；CI 用仓库 Secrets，本机备份 `%USERPROFILE%\.config\fongmi\keystore.jks` + `keystore.properties`） |
+| 当前版本 | `versionName=6.0.0`，`versionCode=600`（盒子仍装 5.8.7-19，需手动覆盖升级） |
+| 签名 | `CN=FongMi TV Build`，证书 SHA-256 `584146977b297814951324e07be663f8178a4e75845d75b2478bf1d7793a45b3`（持久签名；本机 `%USERPROFILE%\.config\fongmi\keystore.jks` + `keystore.properties`） |
 | 测试设备 | 当贝 H3（`DBBOXH3`，Android 11），adb `192.168.1.12:5555`，应用 uid `10096` |
 | 设备脚本 | `G:/documents/project/dangbeios/tools/adb.sh`（自动 connect）、`rootx.sh`（root shell） |
 
@@ -51,41 +54,86 @@ CI/文档、搜索页修复、seek 修复是在这个基线上重新叠加的。
 
 ---
 
-## 2. 构建与发布流水线
+## 2. 构建、REA 与发布
 
-仓库有 4 个 workflow；**2026-12-06 起全部为 `disabled_manually`**（自动同步/构建已停止，需要时在 Actions 页面手动 Enable）：
+### 2.1 本地构建（2026-12-07 起）
 
-| Workflow | 触发 | 作用 |
-|---|---|---|
-| `build-tv.yml` | push 到 `fongmi`（仅代码路径）/ 手动 | 下载 `aar` Release 的全部 AAR → Gradle 构建 leanback APK → 发布版本化 Release |
-| `sync-upstream.yml` | 每天 03:23（北京）+ 手动 | 合并 `FongMi/TV@fongmi`，保护自定义文件，校验补丁，必要时触发构建 |
-| `sign-runtime.yml` | 手动 | 用持久签名重签官方 MPV 运行模块，发布到 `runtime` Release |
-| `pages.yml` | push | 项目主页（与本 fork 功能无关） |
+三个 fork 专用 workflow 已删除（`sync-upstream` / `build-tv` / `sign-runtime`）；只保留上游的 `pages.yml`（网站）和 `FUNDING.yml`。以后所有 APK 都在本机构建。
 
-### 2.1 版本规则（用户明确要求）
+```powershell
+$env:JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890 -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=7890"
+$env:ANDROID_HOME="C:\Users\Administrator\AppData\Local\Android\Sdk"
+$env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+$env:TV_VERSION_NAME="6.0.0"   # 可选；不设时回落到 tvVersionName
+& "$env:USERPROFILE\.gradle\gradle-9.7.1\bin\gradle.bat" --no-daemon assembleLeanbackRelease
+```
 
-- 格式 `<上游版本>-<两位序号>`，例 `5.8.7-13`、`5.8.7-14`；**补零到 2 位**，否则 GitHub 按 tag 名字典序排序会把 `-9` 排到 `-11` 前面。
-- 每成功构建一次 +1；首个版本从 `-01` 起。
-- 上游升级改 `gradle.properties` 的 `tvBaseVersion`，序号自动从 1 重算。
-- `versionCode` 恒为上游值（当前 587），保证同签名可覆盖安装。
-- **每个版本一个独立 tag + Release，tag 指向当次 commit**；不再维护 `leanback-latest` 滚动别名。
-- Release 说明必须含：本次变动（compare 上一版）+ 近期功能变更（累计）+ 北京时间构建时间 + 资产清单；**不写签名信息**。
-- **纯 CI/文档/规则改动不得发版**：`build-tv.yml` 的 `push.paths` 只列真正影响 APK 的路径（`app/**`、`build.gradle`、`settings.gradle`、`gradle/libs.versions.toml`、`buildSrc/**`、`catvod/**`、`chaquo/**`、`nodejs/**`、`quickjs/**`、`thunder/**`、`hook/**`、`tvbus/**`、`runtime/**`）。
+产物：`app/build/outputs/apk/leanback/release/leanback-arm64_v8a.apk`、`leanback-armeabi_v7a.apk`。
 
-> 历史坑：`push.paths` 曾漏掉 `catvod/chaquo/...`，导致只改这些模块时静默不构建。
+环境明细：
 
-### 2.2 构建环境要点
+| 项 | 路径/版本 |
+|---|---|
+| JDK | `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`；Gradle 按 `gradle/gradle-daemon-jvm.properties` 自动使用 JetBrains JDK 21，系统默认 JDK 25 只作 launcher |
+| Android SDK | `C:\Users\Administrator\AppData\Local\Android\Sdk` |
+| SDK 组件 | `platform-tools`、`build-tools;37.0.0`（AGP 另装 36.0.0）、`platforms;android-37.2`（另装 37.0）、`ndk;28.2.13676358` |
+| compileSdk 别名 | `platforms\android-37` → `android-37.2` 的 junction（AGP 找 `android-37`） |
+| Gradle | `%USERPROFILE%\.gradle\gradle-9.7.1`（wrapper 下载站被墙，直接用解压版） |
+| 签名 | `local.properties` 指向 `C:/Users/Administrator/.config/fongmi/keystore.jks`，alias `tv` |
+| AAR | `app/libs/lib-*.aar`（17 个 media3 AAR，来自本仓库 `aar` Release；hook/tvbus 已改为源码模块） |
+| 代理 | `127.0.0.1:7890`；Gradle 依赖和 GitHub Release 大文件都需要 |
 
-- AAR 不是 Maven 依赖，全部来自本仓库 `aar` Release（19 个 `lib-*-release.aar`），CI 用 `gh release download aar` 拉到 `app/libs`，`app/build.gradle` 用 `fileTree` 引入。
-- 签名：Secrets `SIGNING_KEYSTORE`（base64 JKS）、`SIGNING_STORE_PASSWORD`；alias `tv`，key password 同 store password。
-- `gh` 在 fork 里会因存在 `upstream` remote 把默认仓库解析成 `FongMi/TV`，所有 `gh issue create` / `gh workflow run` **必须加 `--repo "$GITHUB_REPOSITORY"`**，否则 404 或 `Resource not accessible by integration`。
-- 用 `GITHUB_TOKEN` 推送不会触发 `push` 事件，所以同步工作流必须显式 `gh workflow run build-tv.yml`。
+`gradlew.bat` 现在也可用：Gradle 9.7.1 已预置到 `%USERPROFILE%\.gradle\wrapper\dists\gradle-9.7.1-bin\1w1c7tv4s851m17nbqdsro2tv`，不会再访问 `services.gradle.org`。
+
+### 2.2 版本规则（2026-12-07 起独立版本）
+
+- 格式 `X.Y.Z`：小改动 +Z，功能更新 +Y，架构升级 +X。
+- 当前 `6.0.0`（架构升级），`versionCode=600`；`versionCode` 与版本号对应，保持递增，保证同签名覆盖安装。
+- 版本号来源：`gradle.properties` 的 `tvVersionName` / `tvVersionCode`；不再跟随上游，也不再补零/加后缀。
+- 需要临时覆盖时构建前设 `TV_VERSION_NAME`；不设则用 `tvVersionName`。
+- 手动创建 tag + Release；不再维护 `leanback-latest` 滚动别名，也不恢复自动发布。
+
+### 2.3 REA 环境与用法
+
+| 项 | 值 |
+|---|---|
+| REA | `rea-agents 7.0.0`（`%APPDATA%\npm\node_modules\rea-agents`） |
+| 配置 | `%APPDATA%\Trae CN\User\mcp.json` → `rea` server |
+| Ghidra | `C:\tools\ghidra_12.2_PUBLIC`（REA 自动调用 `analyzeHeadless`） |
+| JADX | `C:\Users\Administrator\.local\share\rea\android\jadx-headless-mcp-0.8.0-all.jar` |
+| 其他 | 仓库 `tools/jadx`、`tools/apktool.jar`、`scripts/audit/inspect_apk.py` |
+
+重装（备查）：`npm install -g rea-agents@7.0.0`；Ghidra 12.2 解压到 `C:\tools\ghidra_12.2_PUBLIC`；`mcp.json` 的 `env` 指向 Ghidra、JDK 与 `jadx-headless-mcp-0.8.0-all.jar`。
+
+常用命令：
+
+```powershell
+# REA CLI（也可在 Trae 中直接用 mcp_rea_* 工具）
+rea analyze <apk-or-so>
+rea decode-android-resources <apk>
+rea inspect-android-package <apk>
+rea decompile <apk> --class <fqcn>
+
+# AAR 类数/so 清单审计
+python scripts/audit/inspect_apk.py aar app/libs
+python scripts/audit/inspect_apk.py dex <apk> <apk>
+```
+
+手动同步流程见 `.trae/skills/fongmi-tv-upstream-sync/SKILL.md`：抓上游 → REA 对照 → 按自定义清单合并 → 本地编译 → adb 覆盖安装。
+
+### 2.4 预编译 AAR 事实（清理时勿误删）
+
+- `app/build.gradle` 用 `fileTree(dir: "libs", include: ["*.aar"])` 引入 `app/libs` 下全部 AAR；AAR 不是 Maven 依赖。
+- `lib-decoder-ffmpeg-release.aar`：`classes.jar` 只有 MANIFEST，33MB 全是 `jni/*/libffmpeg*.so`；Java 层是仓库自维护的 `androidx/media3/decoder/ffmpeg/`。删掉 AAR 会丢软解 .so。
+- `quickjs/libs/runtime-release.aar`：同样 native-only，只有 `libquickjs-wrapper.so`；Java 绑定在 `quickjs/libs/wrapper-java.jar`，仅 runtime 模块使用。
+- `lib-exoplayer-release.aar` 的 libass / `EndTrimMediaSource` 等空壳类来自上游逆向 AAR；要替换必须先按 `docs/upstream-closed-source-map.md` 的 T1 补出真实 Java 实现，不能直接删。
+- `app/libs/hook-release.aar`、`tvbus-release.aar` 已删除；对应 `:hook`、`:tvbus` 源码模块已加入 `settings.gradle`。
 
 ---
 
 ## 3. 与上游的差异清单（自定义改动）
 
-完整维护清单在 `.trae/skills/fongmi-tv-upstream-sync/SKILL.md`，`sync-upstream.yml` 有 26 条字面量守卫。摘要：
+完整维护清单在 `.trae/skills/fongmi-tv-upstream-sync/SKILL.md`；自动同步/守卫已删除，合并后必须本地编译验证。摘要：
 
 | # | 改动 | 关键文件 |
 |---|---|---|
@@ -125,7 +173,7 @@ README 首页只列了 1–5（用户要求只写面向用户的功能），6–
 | 运行 | 首页正常，无 FATAL；DTS-HD MA 5.1 MKV 有声；连续快进快退正常；选集标题显示 `[1011.1MB]李春天的春天01.mp4`，每行 5 集、方向键/滚动正常；播放页副标题已去掉 `【…】` |
 | MPV 模块 | **已从盒子卸载**（一播放就崩，见 §5.2）；重签 APK 存档备用 |
 
-APK 归档：`G:/documents/project/dangbeios/report/apk/fongmi-5.8.7-18-arm64.apk`、`fongmi-5.8.7-19-arm64.apk`（`-14`/`-15` 也保留）；`5.8.7-19` 由 Run #43 发布，盒子已安装。
+APK 归档：`G:/documents/project/dangbeios/report/apk/fongmi-6.0.0-arm64_v8a.apk`、`fongmi-6.0.0-armeabi_v7a.apk`（历史 `5.8.7-18/19`、`-14/-15` 也保留）；`6.0.0` 由本机构建，盒子仍装 `5.8.7-19`。
 模块归档：`G:/documents/project/dangbeios/report/apk/runtime-mpv-1.1.3-resigned-arm64.apk`
 
 ---
@@ -175,7 +223,7 @@ Caused by: java.lang.ClassNotFoundException: is.xyz.mpv.MPVLib$Stream
 
 - 崩溃来自模块里的 `libplayer.so` 调 JNI `FindClass("is/xyz/mpv/MPVLib$Stream")`，但该 class 在模块 dex 中不存在（模块 dex 里 `is/xyz/mpv/*` 为 0 处），宿主 dex 也只有 1 处符号引用、没有定义。
 - 即官方 `runtime-mpv-1.1.3` 与我们的 5.8.7 宿主**不是自洽的一套**：模块的 JNI 期望宿主/模块提供 `is.xyz.mpv.MPVLib` 系列类，而 5.8.7 的 mpv 集成用的是 `androidx.media3.mpvplayer`。
-- 运行时模块还有硬约束：`RuntimeModule.verifyPackage` 要求模块与宿主**同签名**（官方模块直接 adb install 会报 `Invalid runtime signer`）。已用 `sign-runtime.yml` 重签解决签名问题，但**没有解决 API 不匹配**。
+- 运行时模块还有硬约束：`RuntimeModule.verifyPackage` 要求模块与宿主**同签名**（官方模块直接 adb install 会报 `Invalid runtime signer`）。当时用临时 CI 重签解决了签名问题，但**没有解决 API 不匹配**；该 workflow 已删除。
 
 **结论**：MPV 方案在当前模块版本下不可用；`5.8.7-15` 已移除自动回退，并从盒子卸载了模块（否则用户在设置里手动选 MPV 也会崩）。要继续走 MPV 路线，必须找到与 5.8.7 宿主 API 匹配的模块版本（并重签），否则应回到 A/B。
 
@@ -202,8 +250,8 @@ public static final int FLAG_DEFER_SEEK_FOR_CUES  = 1;   // 同值
 
 - 上游 5.8.8 / 5.8.9 / 5.9.0 引入 `DecodeSetting`、`EventIndex`、`SubtitleFontFile`、`MpvPlayer.VideoOutputOption` 等，本仓库 `aar` Release 的预编译 AAR 里没有 → 合并后约 90 处 `cannot find symbol`。
 - 已检索公开镜像 fork：`gaisimeisi/FongMiTV` 的 AAR 与我们字节相同，其余更旧；`FongMi/Release` 只发 APK 不发 AAR。**目前无公开渠道拿到 5.9.0 配套 AAR**。
-- 因此 `sync-upstream.yml` 现在会因 `Verify custom patches` 的「新 AAR 类泄漏」检查失败而中止（这是有意的保护），或者合并成功但编译失败。
-- 现阶段策略：**停留在 5.8.7**，等配套 AAR 出现或自行编译 media3。
+- 自动同步 workflow 已删除，不会再出现「合并后编译失败」的静默状态；改为手动评估后再合并。
+- 现阶段策略：**停留在 5.8.7**。需要新版时先用 REA 对照官方 APK，确认新 API 是否有替代/可补，再决定是否升级；5.9.x 必须先解决 AAR 缺口（见 `docs/upstream-closed-source-map.md`）。
 
 ---
 
@@ -223,16 +271,16 @@ public static final int FLAG_DEFER_SEEK_FOR_CUES  = 1;   // 同值
 ## 7. 交接红线（务必遵守）
 
 1. **不要卸载应用**。当前签名固定，`pm install -r -d` 覆盖即可；若改签名必须先把 `/data/data` 与 `/sdcard/Android/data` 打包备份（网盘 cookies 是明文文件：`files/quarkdrvie_cookie`、`quark_ut`、`uc_ut`、`ali_oauth`、`aliyundrive_oauth` 等）。
-2. **不要改 `versionCode`**（保持上游值），否则无法覆盖安装。
-3. **纯文档/CI 改动不要发版**，按 §2.1 的路径过滤。
-4. 新版本号必须补零两位，并创建**新 tag + 新 Release**。
-5. `gh` 命令必须带 `--repo "$GITHUB_REPOSITORY"`。
+2. **`versionCode` 必须递增**（6.0.0=600）；同签名、新 code 才能覆盖旧版，不要回退到 587。
+3. **纯文档改动不要构建发版**；只有 `app/**` 等影响 APK 的代码改动才值得出新版本。
+4. 版本号按独立 `X.Y.Z` 规则递增，并创建**新 tag + 新 Release**。
+5. 手动发版时 `gh` 命令必须带 `--repo ricky0829/TV`（仓库存在 `upstream` remote，否则会解析到 `FongMi/TV`）。
 6. 运行时模块必须与宿主同签名；不要直接安装官方模块。
 7. 本机 `~/.gitconfig` 里 GitHub 代理指向已失效的 `127.0.0.1:17890`；可用代理是 `127.0.0.1:7890`，命令里用 `-c 'http.https://github.com.proxy=http://127.0.0.1:7890'` 覆盖，不要改用户全局配置。
 8. adb 脚本：`tools/adb.sh`（自动 connect）、`tools/rootx.sh`（root）；`adb push/pull` 远端路径要加 `MSYS_NO_PATHCONV=1`。
 9. 盒子上不要代替用户做界面操作（用户明确要求）；只做安装/只读核对。
-10. 本机没有 JDK 21 / Android SDK / 签名 keystore，**无法本地编译**；改动只能 push 到 `fongmi` 触发 CI，再从 Release 下载 APK 安装。
-11. 盒子用的是网络 adb：`C:\Users\RickDaddy\platform-tools\adb.exe connect 192.168.1.12:5555`。每次 shell 调用都要重新 connect（daemon 会被回收），所以「抓日志 + 注入按键」必须写在同一条命令里。
+10. **本地已可编译**：JDK 21 + Android SDK + 17 个 media3 AAR + 签名都已就绪，命令见 §2.1；改完先本地 `assembleLeanbackRelease`，不要再依赖 Actions。
+11. 盒子用的是网络 adb：`C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb.exe connect 192.168.1.12:5555`。每次 shell 调用都要重新 connect（daemon 会被回收），所以「抓日志 + 注入按键」必须写在同一条命令里。
 
 ---
 
@@ -250,23 +298,20 @@ app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java # TV 
 app/src/leanback/java/com/fongmi/android/tv/ui/fragment/CollectFragment.java # 搜索页网格
 ```
 
-**CI/规则**
+**构建 / REA / 规则**
 
 ```
-.github/workflows/build-tv.yml        # 构建 + 版本 + 发布
-.github/workflows/sync-upstream.yml   # 同步 + 26 条守卫 + AAR 剥离
-.github/workflows/sign-runtime.yml    # 重签运行模块
-.trae/skills/fongmi-tv-upstream-sync/SKILL.md  # 自定义改动清单与踩坑
+.trae/skills/fongmi-tv-upstream-sync/SKILL.md  # 手动同步清单、REA 用法、本地构建
+docs/upstream-closed-source-map.md             # 闭源 AAR/native 图谱与 T0–T3 方案
+scripts/audit/inspect_apk.py                   # APK dex / AAR 类数审计
+app/libs/lib-*.aar                             # 17 个预编译 media3 AAR（gitignore）
 ```
 
 **常用命令**
 
-```bash
-# 构建结果
-gh run list --repo ricky0829/TV --workflow build-tv.yml -L 3
-
-# 手动发版
-gh workflow run build-tv.yml --repo ricky0829/TV --ref fongmi
+```powershell
+# 本地构建（详见 §2.1）
+& "$env:USERPROFILE\.gradle\gradle-9.7.1\bin\gradle.bat" --no-daemon assembleLeanbackRelease
 
 # 安装到盒子（同签名）
 bash tools/adb.sh push <apk> /data/local/tmp/x.apk
@@ -282,8 +327,9 @@ bash tools/rootx.sh "cd /data/data/com.fongmi.android.tv && sha256sum files/quar
 
 1. 音频问题已按方向 A 解决（§5.1）：新增的 6 个 ffmpeg 类与 ProGuard keep 不要回退。
 2. seek 已解决（§5.3）：再遇到不可 seek 的片源，先看 `event=cuesReload` 是否重复出现，再按容器类型兜底。
-3. **不要恢复自动同步**：2026-12-06 已停用全部 workflow；用户确认 `5.8.7-19` 足够使用，非重大更新不跟进。
-4. 确需新版时：先手动 cherry-pick 上游 App 层改动（按 §3 清单逐项保留自定义行为），再手动 Enable 并触发 `build-tv.yml`；5.9.x 必须先解决 AAR 缺口（见 `docs/upstream-closed-source-map.md`）。
+3. **不要恢复自动同步/自动构建**：三个 fork workflow 已删除；`6.0.0` 是独立维护后的第一个架构版本。
+4. 确需新版时：手动 `git fetch upstream fongmi`，用 REA 对照官方 APK，按 §3 清单逐项保留自定义行为，再本地编译、安装验证；5.9.x 必须先解决 AAR 缺口（见 `docs/upstream-closed-source-map.md`）。
+5. 每次改动 media3 相关文件后，先用 `python scripts/audit/inspect_apk.py dex <apk>` 确认 `androidx/media3/decoder/ffmpeg` 类仍在包里，防 R8 裁掉软解类。
 
 ---
 
