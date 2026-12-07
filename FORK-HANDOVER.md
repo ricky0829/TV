@@ -12,7 +12,7 @@
 | 项 | 状态 |
 |---|---|
 | 盒子版本 | `5.8.7-19`（versionCode 587），已覆盖安装，数据保留 |
-| 当前发布 | `6.0.0`（versionCode 600），架构升级版；APK 由本机构建 |
+| 当前发布 | [`6.0.0`](https://github.com/ricky0829/TV/releases/tag/6.0.0)（versionCode 600），架构升级版；APK 由本机构建 |
 | CI | `sync-upstream` / `build-tv` / `sign-runtime` 三个 fork 专用 workflow 已删除；仅保留上游 `pages.yml` 与 `FUNDING.yml` |
 | 基线 | `app/` 等仍是 5.8.7 精确树；5.9.2 自动合并已回退 |
 | 上游同步 | 已停止自动同步；改为手动定期 REA + 按 `.trae/skills/fongmi-tv-upstream-sync/SKILL.md` 合并 |
@@ -41,7 +41,7 @@
 | 上游 | https://github.com/FongMi/TV （分支 `fongmi`） |
 | Fork | https://github.com/ricky0829/TV （分支 `fongmi`，默认分支） |
 | 本地克隆 | `G:/documents/project/dangbeios/fork-TV` |
-| 当前 HEAD | `60b11d9e2`（2026-12-06；本次改动尚未提交） |
+| 当前 HEAD | `6.0.0` 发布提交（tag `6.0.0`，2026-12-07；后续文档提交在其之后） |
 | 包名 | `com.fongmi.android.tv` |
 | 当前版本 | `versionName=6.0.0`，`versionCode=600`（盒子仍装 5.8.7-19，需手动覆盖升级） |
 | 签名 | `CN=FongMi TV Build`，证书 SHA-256 `584146977b297814951324e07be663f8178a4e75845d75b2478bf1d7793a45b3`（持久签名；本机 `%USERPROFILE%\.config\fongmi\keystore.jks` + `keystore.properties`） |
